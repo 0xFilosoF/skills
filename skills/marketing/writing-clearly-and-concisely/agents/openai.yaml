@@ -1,0 +1,10 @@
+interface:
+  display_name: "Writing Clearly and Concisely"
+  short_description: "Draft and edit clear prose while preserving facts and voice"
+policy:
+  products:
+    - "chatgpt"
+    - "codex"
+    - "api"
+    - "atlas"
+  allow_implicit_invocation: true

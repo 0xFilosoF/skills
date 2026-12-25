@@ -50,8 +50,9 @@ for name, entry in cfg["skills"].items():
         edited = path / relative
         assert edited.is_file() and not edited.is_symlink()
         assert (ROOT / "upstreams" / entry["source"] / entry["path"] / relative).is_file()
-    if group in {"product", "marketing"}:
+    if entry.get("source") in {"pm", "marketing"} or name == "writing-clearly-and-concisely":
         assert "openctx" in body and "project knowledge base" in body, path
+    if entry.get("overrides"):
         upstream = ROOT / "upstreams" / entry["source"] / entry["path"]
         for original in upstream.rglob("*.md"):
             rel = original.relative_to(upstream)
@@ -75,7 +76,13 @@ for name, entry in cfg["skills"].items():
                     url,
                 )
 plugin = json.loads((ROOT / ".claude-plugin/plugin.json").read_text())
-assert plugin["name"] == "ryvz" and plugin["skills"] == sorted(paths)
+assert plugin["name"] == "0xfilosof-skills"
+assert plugin["skills"] == sorted(paths)
+for key in ("version", "repository", "license"):
+    assert plugin[key] == package[key]
+assert plugin["description"].strip() and plugin["author"]["name"].strip()
+assert plugin["author"]["url"] == package["repository"].rsplit("/", 1)[0]
+assert {"engineering", "marketing", "writing"} <= set(plugin["keywords"])
 groups = {pkg["category"] for pkg in cfg["skills"].values()}
 assert {p.name for p in SKILLS.iterdir() if p.is_dir() or p.is_symlink()} == groups
 for group in groups:
@@ -137,15 +144,11 @@ for n in range(1, len(roles) + 1 if len(roles) <= 14 else 3):
 for key, bundle in cfg["bundles"].items():
     assert identifier(key) and set(bundle["skills"]) <= ids
 for group in ("product", "marketing"):
-    first, second = (set(cfg["bundles"][f"{group}-p{i}"]["skills"]) for i in (0, 1))
-    assert first.isdisjoint(second)
-    assert (len(first), len(second)) == ((18, 12) if group == "product" else (11, 19))
-    assert first | second == {k for k, row in cfg["skills"].items() if row["category"] == group}
-    assert roles[group] == first | second
-assert "gtm-strategy" in cfg["bundles"]["marketing-p0"]["skills"]
-assert "marketing-plan" in cfg["bundles"]["marketing-p1"]["skills"]
-assert "pricing" in cfg["bundles"]["product-p1"]["skills"]
-assert cfg["skills"]["marketing-ideas"]["source"] == "marketing"
+    assert roles[group] == {k for k, row in cfg["skills"].items() if row["category"] == group}
+assert "last30days" in roles["product"]
+assert "last30days" in cfg["bundles"]["market-research"]["skills"]
+assert "writing-clearly-and-concisely" in cfg["bundles"]["publishing"]["skills"]
+assert not any(k.endswith(("-p0", "-p1")) for k in cfg["bundles"])
 assert set().union(*roles.values()) == ids - {"ryvz"}
 example = tomllib.loads((ROOT / "examples/bundles.toml").read_text())
 for name, group in example["bundles"].items():

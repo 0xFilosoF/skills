@@ -1,1 +1,0 @@
-../../../../upstreams/marketing/skills/referrals/references/affiliate-operations.md

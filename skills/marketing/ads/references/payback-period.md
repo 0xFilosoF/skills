@@ -1,1 +1,0 @@
-../../../../upstreams/marketing/skills/ads/references/payback-period.md

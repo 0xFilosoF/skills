@@ -151,7 +151,7 @@ with tempfile.TemporaryDirectory() as tmp:
         [
             ("Roles", b" \r"),  # Clear engineering.
             ("Agents", b"\r"),
-            ("Options and extra bundles", b"jj jjjjjj \r"),
+            ("Options and extra bundles", b"jj jjjj \r"),
             ("Individual skills", b" \r"),  # First skill plus the onboarding bundle.
             ("Create project files?", b"y"),
         ],

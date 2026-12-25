@@ -1,6 +1,6 @@
 ---
 name: social
-description: "When the user wants organic social content for LinkedIn, X, Instagram, TikTok, or Facebook, or asks what to post, which format to favor, or from which account: posts, threads, carousels, short-form video scripts, calendars, build-in-public posts from commits, listening. No AI tells like 'it's not X, it's Y' or broetry. For content strategy, see content-strategy. For paid ads, see ad-creative. For press, see public-relations."
+description: "When the user wants organic social content for LinkedIn, X, Instagram, TikTok, or Facebook, or asks what to post, which format to favor, or from which account: posts, threads, carousels, short-form video scripts, calendars, build-in-public posts from commits, listening. No AI tells like 'it's not X, it's Y' or broetry. For content strategy, see content-strategy."
 metadata:
   version: 2.7.1
 ---
@@ -485,9 +485,4 @@ Tools: CapCut (free), Descript, Captions.ai, Premiere Pro
 - **copywriting**: For longer-form content that feeds social
 - **launch**: For coordinating social with launches
 - **reverse-engineer-marketing**: For reading a company's content patterns, house style, and formulas across every channel
-- **emails**: For nurturing social audience via email
 - **marketing-psychology**: For understanding what drives engagement
-
-**If the [designskills](https://github.com/zstvns/design-skills) library is installed**, hand off the visual work:
-
-- **collateral-design**: For designing carousel slides and social graphics from the finished copy

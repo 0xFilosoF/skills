@@ -1,1 +1,0 @@
-../../../../upstreams/marketing/skills/ads/references/ad-copy-templates.md

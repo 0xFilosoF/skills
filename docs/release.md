@@ -13,8 +13,9 @@ The project uses GitHub Releases. Registry publication is disabled in
    into a temporary prefix and exercises `init`, `doctor` and `sync`. Its local
    archive and checksum go to `target/dist/`.
 2. Set the intended `package.version` in Cargo.toml and the version in the
-   [Antigravity plugin](../hooks/antigravity/plugin.json). Update Cargo.lock
-   and check `cargo run --locked -- --version`. Review the [notices](../THIRD_PARTY.md).
+   [Antigravity plugin](../hooks/antigravity/plugin.json). Update Cargo.lock,
+   run `python3 scripts/sources.py render` to refresh the Claude plugin
+   version and check `cargo run --locked -- --version`. Review the [notices](../THIRD_PARTY.md).
 3. Keep `## [Unreleased]` at the top. Move the reviewed notes into one new
    section immediately below it. Use the actual version and calendar date.
 

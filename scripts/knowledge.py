@@ -43,7 +43,7 @@ SAVE = """- Show the proposed changes and confirm any missing facts.
 """
 
 
-def adapt(name, path, text, upstream_url):
+def adapt(name, path, text, upstream_url, available):
     """Apply the same knowledge policy to entrypoints and their linked guides."""
     if name == "product-marketing" and path == "SKILL.md":
         text = text.replace(" (.agents/product-marketing.md)", "")
@@ -55,35 +55,23 @@ def adapt(name, path, text, upstream_url):
         )
         start = text.index("- Show the completed document")
         text = text[:start] + SAVE + text[text.index("---\n\n## Maintaining Learnings", start):]
-    if name == "prospecting":
-        text = text.replace("`product-marketing.md`", "the approved positioning record")
-    if name == "public-relations":
-        text = text.replace(
-            "Read `.agents/product-marketing.md` (or `.claude/product-marketing.md`) for the company, positioning, and ICP. That file",
-            "Look up the company, positioning and ICP in openctx or the project knowledge base. That record",
-        )
-        text = text.replace(
-            "Store in `.agents/media-list.md` (or `.csv` if you prefer).",
-            "Use the existing project media list. Keep personal contact data in the approved private system.",
-        )
-        text = text.replace("Store your live, working version in `.agents/media-list.md`", "Maintain the project's approved media list")
-        text = text.replace("to `.agents/listening-sources.md`", "to the authorized listening sources record")
+    text = text.replace("copy-editing", "writing-clearly-and-concisely")
+    text = text.replace("references/plain-english-alternatives.md", "references/editing.md")
     if name == "pricing":
         text = text.replace(
             "the **emails** skill's [price-change sequence](../emails/references/price-change-sequence.md)",
-            "the optional **emails** skill's `references/price-change-sequence.md` when available",
+            "a sequence of price-change notices",
         )
-    if name == "marketing-plan":
-        text = text.replace("~/marketing-plans/", "<approved-plan-directory>/")
-        text = text.replace("and resumes based on the state machine", "and resume based on the state machine")
+    if name == "competitor-profiling":
         text = text.replace(
-            "On invocation, the skill reads",
-            "Use the project's agreed plan location for `<approved-plan-directory>`. "
-            "Without one, keep the plan in the response. For an existing plan read",
+            "**marketing-plan**: For sizing the market (TAM/SAM/SOM) with its market-sizing reference, including competitor-led estimates",
+            "**market-sizing**: Estimate TAM, SAM and SOM using market and competitor data.",
         )
-        text = text.replace("the foundational `.agents/product-marketing.md` context file", "the approved positioning record")
-        text = text.replace("in `.agents/product-marketing.md`", "in the project knowledge base")
-        text = text.replace("the `.agents/product-marketing.md` context file", "the approved positioning record")
+    if name == "customer-research":
+        text = text.replace(
+            "Sizing the market (TAM/SAM/SOM) — see the market-sizing reference | `marketing-plan`",
+            "Sizing the market (TAM/SAM/SOM) | `market-sizing`",
+        )
     # Standalone installs omit siblings and the upstream tools directory.
     if path.startswith("references/"):
         def external_link(match):
@@ -101,7 +89,23 @@ def adapt(name, path, text, upstream_url):
             "for a proposed update. Keep the existing source list authoritative.\n\n"
         ) + text[text.index("The template covers", start):]
     lines = []
+    related = False
     for line in text.splitlines():
+        if line.startswith("## "):
+            related = line == "## Related Skills"
+        if related and line.startswith("**If the [designskills]"):
+            continue
+        if related:
+            # Upstream lists both bullets and a handoff table for optional skills.
+            target = re.match(r"- \*\*([a-z0-9-]+)\*\*|\| .*? \| `([a-z0-9-]+)` \|$", line)
+            if target and (target[1] or target[2]) not in available:
+                continue
+        if line.startswith("description: "):
+            line = re.sub(
+                r" For [^.]+?, see ([a-z0-9-]+)\.",
+                lambda match: match[0] if match[1] in available else "",
+                line,
+            )
         if line.startswith("**Check for product marketing context first"):
             continue
         if line.startswith("If `.agents/product-marketing.md` exists"):

@@ -78,12 +78,15 @@ with tempfile.TemporaryDirectory() as d:
     for name in ("using-git-worktrees", "finishing-a-development-branch"):
         assert (skills / name / "SKILL.md").is_file()
     assert os.access(skills / "subagent-driven-development/scripts/sdd-workspace", os.X_OK)
-    run("skill", "marketing-plan")
-    assert (skills / "marketing-ideas/references/ideas-by-category.md").is_file()
-    for doc in ("SKILL.md", "references/methodology.md"):
-        assert (skills / "marketing-plan" / doc).read_bytes() == (
-            src / "skills/marketing/marketing-plan" / doc
-        ).read_bytes()
+    for name, reference in [
+        ("writing-clearly-and-concisely", "references/editing.md"),
+        ("cro", "references/screen-simplification.md"),
+    ]:
+        run("skill", name)
+        for doc in ("SKILL.md", reference):
+            assert (skills / name / doc).read_bytes() == (
+                src / "skills/marketing" / name / doc
+            ).read_bytes()
     run("last30days")
     exe = prefix / "bin/last30days"
     assert os.access(exe, os.X_OK)

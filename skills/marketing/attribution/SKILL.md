@@ -1,6 +1,6 @@
 ---
 name: attribution
-description: "When the user wants to work out which marketing drives revenue, or asks whether a channel is really working, which numbers to trust, or how to credit podcasts and dark social: attribution models, platforms that over-claim, MMM, incrementality and holdout tests, self-reported attribution. For tracking and UTMs, see analytics. For pixels and CAPI, see conversion-tracking. For CRM revenue, see revops. For AI search blind spots, see ai-seo."
+description: "When the user wants to work out which marketing drives revenue, or asks whether a channel is really working, which numbers to trust, or how to credit podcasts and dark social: attribution models, platforms that over-claim, MMM, incrementality and holdout tests, self-reported attribution."
 metadata:
   version: 1.2.1
 ---
@@ -245,8 +245,4 @@ For implementation, see the [tools registry](https://github.com/coreyhaines31/ma
 
 ## Related Skills
 
-- **analytics** — event tracking, tracking plans, UTMs, GA4/GTM setup. Do this *before* attribution.
-- **conversion-tracking** — ad-platform pixels, CAPI, server-side conversion tracking, and tracking audits.
-- **revops** — pipeline stages, lead lifecycle, CRM revenue reporting. Attribution feeds it.
-- **ai-seo** — the AI-search attribution blind spot in depth.
 - **ab-testing** — controlled experiments; the incrementality mindset applied to on-site changes.

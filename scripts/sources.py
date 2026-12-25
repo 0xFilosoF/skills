@@ -29,7 +29,6 @@ tools = set(sources).intersection(INSTALLER_REPOS)
 external = {}
 overrides = {}
 categories = {}
-priorities = {}
 requires = {}
 skill_sources = []
 is_repo = Path(".git").exists()
@@ -136,12 +135,6 @@ def load_skills():
             )
             overrides[name] = set(files)
     skill_sources[:] = sorted({v[0] for v in external.values()})
-    priorities.clear()
-    for group in categories:
-        for tier in ("p0", "p1"):
-            bundle = manifest.get("bundles", {}).get(f"{group}-{tier}", {})
-            for name in bundle.get("skills", []):
-                priorities[name] = tier.upper()
     rules = manifest.get("requires", {})
     require(isinstance(rules, dict), "expected a [requires] table")
     for name, deps in rules.items():
@@ -424,7 +417,7 @@ def link(path, source, write):
         require(path.is_symlink() and os.readlink(path) == target, "wrong link " + str(path))
 
 
-def render_package(name, path, source, write, emit):
+def render_package(name, path, source, write, emit, available):
     """Materialize changed Markdown for native clients and link unchanged resources."""
     key, sub = external[name]
     repo = root(key)
@@ -452,7 +445,7 @@ def render_package(name, path, source, write, emit):
         src = source / rel
         dest = path / rel
         require(not src.is_symlink() and src.is_file(), f"invalid upstream file {src}")
-        emit(dest, adapt(name, rel, src.read_text(encoding="utf-8"), upstream_url))
+        emit(dest, adapt(name, rel, src.read_text(encoding="utf-8"), upstream_url, available))
     for rel in sorted(links):
         dest = path / rel
         require(not dest.parent.is_symlink(), "unsafe link parent " + str(dest.parent))
@@ -464,6 +457,7 @@ def render_package(name, path, source, write, emit):
 
 def render(write):
     paths = []
+    available = {name for ids in categories.values() for name in ids}
 
     def emit(p, data):
         require(
@@ -488,17 +482,14 @@ def render(write):
             "| Skill | Source |",
             "| --- | --- |",
         ]
-        show_priority = any(i in priorities for i in ids)
-        if show_priority:
-            rows[2:] = ["| Priority | Skill | Source |", "| --- | --- | --- |"]
-        for i in sorted(ids, key=lambda i: (priorities.get(i, ""), i)):
+        for i in sorted(ids):
             path = parent / i
             if i in external:
                 k, sub = external[i]
                 v = sources[k]
                 real = root(k) / sub
                 if i in overrides:
-                    render_package(i, path, real, write, emit)
+                    render_package(i, path, real, write, emit, available)
                 else:
                     link(path, real, write)
                 url = (
@@ -515,15 +506,22 @@ def render(write):
                 require(not path.is_symlink() and (path / "SKILL.md").is_file(), i)
                 rows.append(f"| [{i}](./{i}/SKILL.md) | Maintained here |")
                 paths.append("./" + path.as_posix())
-            if show_priority:
-                rows[-1] = f"| {priorities.get(i, '—')} " + rows[-1]
         emit(parent / "README.md", "\n".join(rows) + "\n")
+    package = tomllib.loads(Path("Cargo.toml").read_text(encoding="utf-8"))["package"]
     emit(
         Path(".claude-plugin/plugin.json"),
         json.dumps(
             {
-                "name": "ryvz",
-                "description": "Curated project skills and personal procedures",
+                "name": "0xfilosof-skills",
+                "version": package["version"],
+                "description": "Agent skills for engineering, product discovery, market research, marketing and writing.",
+                "author": {"name": "Roman Lashnev", "url": "https://github.com/0xFilosoF"},
+                "repository": package["repository"],
+                "license": package["license"],
+                "keywords": [
+                    "agent-skills", "engineering", "code-review", "product-discovery",
+                    "market-research", "marketing", "writing", "openctx",
+                ],
                 "skills": sorted(paths),
             },
             indent=2,

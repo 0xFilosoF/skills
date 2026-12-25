@@ -174,7 +174,7 @@ with tempfile.TemporaryDirectory() as tmp:
         "--from",
         str(root),
         "--roles",
-        "engineering,research",
+        "engineering,product",
         "--skills",
         "caveman",
     )
@@ -184,7 +184,6 @@ with tempfile.TemporaryDirectory() as tmp:
         "engineering",
         "marketing",
         "product",
-        "research",
     }
     assert (
         "mattpocock/skills@"
@@ -206,23 +205,32 @@ with tempfile.TemporaryDirectory() as tmp:
     )
     assert "publisher" not in tomllib.loads((categorised / "ryvz.lock").read_text())
     workflow = directory("workflow")
-    run(workflow, "init", "--skills", "subagent-driven-development,marketing-plan,pricing")
+    run(workflow, "init", "--skills", "subagent-driven-development,writing-clearly-and-concisely,pricing")
     installed = files(workflow)
     assert {p.name for p in installed.iterdir()} == {
         "ryvz", "subagent-driven-development", "using-git-worktrees",
-        "finishing-a-development-branch", "marketing-plan", "marketing-ideas", "pricing",
+        "finishing-a-development-branch", "writing-clearly-and-concisely", "pricing",
     }
     helper = installed / "subagent-driven-development/scripts/sdd-workspace"
     assert helper.is_file() and (os.name == "nt" or os.access(helper, os.X_OK))
-    assert (installed / "marketing-ideas/references/ideas-by-category.md").is_file()
+    assert not (installed / "writing-clearly-and-concisely/assets").exists()
     for name, category, doc in [
-        ("marketing-plan", "marketing", "SKILL.md"),
+        ("writing-clearly-and-concisely", "marketing", "SKILL.md"),
+        ("writing-clearly-and-concisely", "marketing", "references/editing.md"),
         ("pricing", "product", "references/pricing-page-teardown.md"),
     ]:
         expected = (root / "skills" / category / name / doc).read_text()
         assert (installed / name / doc).read_text() == expected
         assert run(workflow, "read", name, doc) == expected
     run(workflow, "doctor")
+
+    publishing = directory("publishing")
+    run(publishing, "init", "--bundles", "publishing")
+    assert {p.name for p in files(publishing).iterdir()} == {
+        "ryvz", "writing-clearly-and-concisely", "content-strategy", "copywriting", "social",
+    }
+    assert "writing-clearly-and-concisely" in run(publishing, "read", "copywriting")
+    run(publishing, "doctor")
 
     badpub = directory("bad-pins")
     shutil.copy(root / "ryvz.toml", badpub)

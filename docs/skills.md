@@ -11,7 +11,7 @@ The [manifest design](adr/0002-manifests.md) explains how the readers differ.
 | `upstreams/<key>` | Git | A gitlink records each submodule commit in the parent index |
 | [ryvz.lock](../ryvz.lock) | Source scripts | Repository names, revisions and SHA-256 notice digests for seven skill sources and two optional tools |
 | `skills/<category>/` | Contributors and `render` | Local packages, generated links to external directories and a README per category |
-| [plugin.json](../.claude-plugin/plugin.json) | `render` | Exact package directories for discovery |
+| [plugin.json](../.claude-plugin/plugin.json) | `render` | Claude plugin metadata and the selected package directories |
 
 ## Choose the right table
 
@@ -35,10 +35,14 @@ needs a hook or project links, document that step in the
 
 ## Product and marketing
 
-Each category has two disjoint bundles. Product has 18 P0 and 12 P1 skills.
-Marketing has 11 P0 and 19 P1 skills. Choose a P0 bundle for frequent tasks
-or a P1 bundle for specialized work. Selecting the role includes both.
-The priority column in each category index comes from these bundles.
+Select by the decision or deliverable. A role includes its whole category.
+The `discovery`, `market-research` and `publishing` bundles cover smaller
+tasks. A bundle can draw from both categories.
+
+Keep a separate skill when it changes the decision, inputs or output.
+For example, proposing an experiment and deciding when an A/B test may
+stop require different evidence. Channel-specific examples and extra
+templates can usually stay in a related skill's references.
 
 | Question | Choose |
 | --- | --- |
@@ -47,7 +51,12 @@ The priority column in each category index comes from these bundles.
 | Who already serves this market? | `competitor-analysis` |
 | How do these companies compare? | `competitor-profiling` |
 | Which audience and channel should we test first? | `gtm-strategy` |
-| How should we allocate a known budget and team? | `marketing-plan` with `marketing-ideas` |
+| How large is the reachable market? | `market-sizing` |
+| What have people discussed recently? | `last30days` |
+| Have we collected enough data to stop the experiment? | `ab-testing` |
+| Which channels account for sales? | `attribution` |
+| What should our landing page promise? | `copywriting` |
+| How can we tighten the draft without changing its claims? | `writing-clearly-and-concisely` |
 
 The `overrides` list names tracked Markdown files in an imported package.
 The [generator](../scripts/knowledge.py) adapts those files to use openctx
@@ -61,6 +70,14 @@ hardcoded paths. Adjust the generator and override list together. Run
 refuses to overwrite a symlink. If an existing reference becomes an
 override, remove its generated link first. Never edit through a link.
 `./install.sh check` compares the generated Markdown against the pinned input.
+
+## Claude plugin
+
+`python3 scripts/sources.py render` generates the `0xfilosof-skills` manifest
+from the selected packages. It reads the version, repository and license
+from `Cargo.toml`. Maintain the author, description and keywords in
+[scripts/sources.py](../scripts/sources.py). Run `./install.sh check` after
+regenerating the manifest.
 
 ## Restore and check
 

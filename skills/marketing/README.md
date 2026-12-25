@@ -1,34 +1,17 @@
 # Marketing
 
-| Priority | Skill | Source |
-| --- | --- | --- |
-| P0 | [competitor-profiling](./competitor-profiling/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/competitor-profiling) · adapted |
-| P0 | [content-strategy](./content-strategy/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/content-strategy) · adapted |
-| P0 | [copywriting](./copywriting/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/copywriting) · adapted |
-| P0 | [cro](./cro/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/cro) · adapted |
-| P0 | [growth-loops](./growth-loops/SKILL.md) | [phuryn/pm-skills @ 9af7bfd0bc](https://github.com/phuryn/pm-skills/tree/9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef/pm-go-to-market/skills/growth-loops) · adapted |
-| P0 | [gtm-strategy](./gtm-strategy/SKILL.md) | [phuryn/pm-skills @ 9af7bfd0bc](https://github.com/phuryn/pm-skills/tree/9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef/pm-go-to-market/skills/gtm-strategy) · adapted |
-| P0 | [launch](./launch/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/launch) · adapted |
-| P0 | [marketing-psychology](./marketing-psychology/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/marketing-psychology) · adapted |
-| P0 | [product-marketing](./product-marketing/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/product-marketing) · adapted |
-| P0 | [reverse-engineer-marketing](./reverse-engineer-marketing/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/reverse-engineer-marketing) · adapted |
-| P0 | [social](./social/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/social) · adapted |
-| P1 | [ad-creative](./ad-creative/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/ad-creative) · adapted |
-| P1 | [ads](./ads/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/ads) · adapted |
-| P1 | [attribution](./attribution/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/attribution) · adapted |
-| P1 | [co-marketing](./co-marketing/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/co-marketing) · adapted |
-| P1 | [cold-email](./cold-email/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/cold-email) · adapted |
-| P1 | [community-marketing](./community-marketing/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/community-marketing) · adapted |
-| P1 | [competitive-battlecard](./competitive-battlecard/SKILL.md) | [phuryn/pm-skills @ 9af7bfd0bc](https://github.com/phuryn/pm-skills/tree/9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef/pm-go-to-market/skills/competitive-battlecard) · adapted |
-| P1 | [competitors](./competitors/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/competitors) · adapted |
-| P1 | [copy-editing](./copy-editing/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/copy-editing) · adapted |
-| P1 | [ideal-customer-profile](./ideal-customer-profile/SKILL.md) | [phuryn/pm-skills @ 9af7bfd0bc](https://github.com/phuryn/pm-skills/tree/9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef/pm-go-to-market/skills/ideal-customer-profile) · adapted |
-| P1 | [influencer-marketing](./influencer-marketing/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/influencer-marketing) · adapted |
-| P1 | [market-segments](./market-segments/SKILL.md) | [phuryn/pm-skills @ 9af7bfd0bc](https://github.com/phuryn/pm-skills/tree/9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef/pm-market-research/skills/market-segments) · adapted |
-| P1 | [marketing-ideas](./marketing-ideas/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/marketing-ideas) · adapted |
-| P1 | [marketing-plan](./marketing-plan/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/marketing-plan) · adapted |
-| P1 | [offers](./offers/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/offers) · adapted |
-| P1 | [positioning-ideas](./positioning-ideas/SKILL.md) | [phuryn/pm-skills @ 9af7bfd0bc](https://github.com/phuryn/pm-skills/tree/9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef/pm-marketing-growth/skills/positioning-ideas) · adapted |
-| P1 | [prospecting](./prospecting/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/prospecting) · adapted |
-| P1 | [public-relations](./public-relations/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/public-relations) · adapted |
-| P1 | [referrals](./referrals/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/referrals) · adapted |
+| Skill | Source |
+| --- | --- |
+| [attribution](./attribution/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/attribution) · adapted |
+| [competitor-profiling](./competitor-profiling/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/competitor-profiling) · adapted |
+| [content-strategy](./content-strategy/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/content-strategy) · adapted |
+| [copywriting](./copywriting/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/copywriting) · adapted |
+| [cro](./cro/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/cro) · adapted |
+| [growth-loops](./growth-loops/SKILL.md) | [phuryn/pm-skills @ 9af7bfd0bc](https://github.com/phuryn/pm-skills/tree/9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef/pm-go-to-market/skills/growth-loops) · adapted |
+| [gtm-strategy](./gtm-strategy/SKILL.md) | [phuryn/pm-skills @ 9af7bfd0bc](https://github.com/phuryn/pm-skills/tree/9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef/pm-go-to-market/skills/gtm-strategy) · adapted |
+| [launch](./launch/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/launch) · adapted |
+| [marketing-psychology](./marketing-psychology/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/marketing-psychology) · adapted |
+| [product-marketing](./product-marketing/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/product-marketing) · adapted |
+| [reverse-engineer-marketing](./reverse-engineer-marketing/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/reverse-engineer-marketing) · adapted |
+| [social](./social/SKILL.md) | [coreyhaines31/marketingskills @ 52e78c716a](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5/skills/social) · adapted |
+| [writing-clearly-and-concisely](./writing-clearly-and-concisely/SKILL.md) | Maintained here |

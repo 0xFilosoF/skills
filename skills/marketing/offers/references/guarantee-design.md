@@ -1,1 +1,0 @@
-../../../../upstreams/marketing/skills/offers/references/guarantee-design.md

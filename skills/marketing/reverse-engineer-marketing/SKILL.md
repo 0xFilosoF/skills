@@ -1,6 +1,6 @@
 ---
 name: reverse-engineer-marketing
-description: "When the user wants to know how another company grew and what to copy, or asks what a competitor did and when: a dated log of their moves against their traffic from public data, archives, job posts, reviews, and their funnel, compared with the user's data, ending in plays routed to other skills. Also finds where competitors are weak. For a snapshot profile, see competitor-profiling. For comparison pages, see competitors."
+description: "When the user wants to know how another company grew and what to copy, or asks what a competitor did and when: a dated log of their moves against their traffic from public data, archives, job posts, reviews, and their funnel, compared with the user's data, ending in plays routed to other skills. Also finds where competitors are weak. For a snapshot profile, see competitor-profiling."
 metadata:
   version: 1.2.2
 ---
@@ -318,16 +318,6 @@ In `teardowns/<target>/`:
 ## Related Skills
 
 - **competitor-profiling**: snapshot of positioning, pricing, features, and SEO
-- **competitors**: comparison and alternative pages from what you learn, including the weak spots
 - **product-marketing**: positioning built on where competitors are weak
 - **customer-research**: voice of customer from competitors' reviews
-- **marketing-loops**: the growth-move watch loop and the loops behind each play
 - **social**: why one post went viral, and writing the posts the plays call for
-- **ad-creative**: reading and producing ad creative
-- **ai-seo**: running and tracking the AI answer checks
-- **onboarding**, **emails**, **churn-prevention**, **sales-enablement**: benchmarks for what stage 3 finds inside the product
-- **programmatic-seo**: building the page families a teardown surfaces
-- **referrals**: affiliate and referral programs
-- **link-building**: links from the sites that link to the target
-- **analytics**: instrumenting the metric each play watches
-- **marketing-ideas**: ideas when there's no specific company to study

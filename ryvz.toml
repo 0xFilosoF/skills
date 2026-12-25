@@ -1,7 +1,5 @@
 schema = 2
 
-# Pick a focused bundle or a full role. P0 covers common tasks and P1 covers specialized ones.
-
 [bundles.review]
 skills = ["code-review", "grilling"]
 
@@ -12,89 +10,13 @@ skills = ["code-review", "context-terms"]
 skills = ["using-git-worktrees", "verification-before-completion", "finishing-a-development-branch"]
 
 [bundles.discovery]
-skills = ["interview-script", "summarize-interview", "prioritize-assumptions", "customer-research"]
+skills = ["interview-script", "prioritize-assumptions", "customer-research"]
 
 [bundles.market-research]
-skills = ["competitor-analysis", "competitor-profiling", "market-sizing", "market-segments"]
+skills = ["competitor-analysis", "competitor-profiling", "market-sizing", "last30days"]
 
 [bundles.publishing]
-skills = ["content-strategy", "copywriting", "copy-editing", "social"]
-
-[bundles.product-p0]
-skills = [
-    "identify-assumptions-new",
-    "startup-canvas",
-    "identify-assumptions-existing",
-    "prioritize-assumptions",
-    "brainstorm-experiments-new",
-    "brainstorm-experiments-existing",
-    "competitor-analysis",
-    "beachhead-segment",
-    "interview-script",
-    "customer-research",
-    "value-proposition",
-    "outcome-roadmap",
-    "prioritize-features",
-    "product-strategy",
-    "strategy-red-team",
-    "pre-mortem",
-    "north-star-metric",
-    "cohort-analysis",
-]
-
-[bundles.product-p1]
-skills = [
-    "market-sizing",
-    "summarize-interview",
-    "user-segmentation",
-    "customer-journey-map",
-    "analyze-feature-requests",
-    "opportunity-solution-tree",
-    "signup",
-    "onboarding",
-    "ab-testing",
-    "monetization-strategy",
-    "pricing",
-    "stakeholder-map",
-]
-
-[bundles.marketing-p0]
-skills = [
-    "content-strategy",
-    "copywriting",
-    "marketing-psychology",
-    "social",
-    "product-marketing",
-    "competitor-profiling",
-    "reverse-engineer-marketing",
-    "launch",
-    "growth-loops",
-    "cro",
-    "gtm-strategy",
-]
-
-[bundles.marketing-p1]
-skills = [
-    "marketing-plan",
-    "market-segments",
-    "ideal-customer-profile",
-    "positioning-ideas",
-    "marketing-ideas",
-    "offers",
-    "copy-editing",
-    "competitive-battlecard",
-    "competitors",
-    "ads",
-    "ad-creative",
-    "attribution",
-    "co-marketing",
-    "influencer-marketing",
-    "referrals",
-    "community-marketing",
-    "prospecting",
-    "cold-email",
-    "public-relations",
-]
+skills = ["content-strategy", "copywriting", "social", "writing-clearly-and-concisely"]
 
 [roles.engineering]
 description = "Implement and verify changes, challenge a design or review a diff."
@@ -111,19 +33,45 @@ bundles = ["delivery"]
 skills = ["subagent-driven-development"]
 
 [roles.product]
-description = "Research customers, test assumptions, price a product and prioritize work."
-bundles = ["product-p0", "product-p1"]
-skills = []
+description = "Research markets and customers, test assumptions, price a product and prioritize work. Use last30days for recent discussions only on request."
+bundles = ["discovery"]
+skills = [
+    "ab-testing",
+    "beachhead-segment",
+    "brainstorm-experiments-existing",
+    "brainstorm-experiments-new",
+    "cohort-analysis",
+    "competitor-analysis",
+    "identify-assumptions-existing",
+    "identify-assumptions-new",
+    "last30days",
+    "market-sizing",
+    "monetization-strategy",
+    "north-star-metric",
+    "outcome-roadmap",
+    "pre-mortem",
+    "pricing",
+    "prioritize-features",
+    "product-strategy",
+    "startup-canvas",
+    "strategy-red-team",
+    "value-proposition",
+]
 
 [roles.marketing]
-description = "Choose a launch strategy, improve conversion and prepare campaigns."
-bundles = ["marketing-p0", "marketing-p1"]
-skills = []
-
-[roles.research]
-description = "Discover competitors, compare known companies and size markets. Run live research only on request."
-bundles = ["market-research"]
-skills = ["last30days"]
+description = "Plan a launch, compare known competitors, write and edit prose, improve conversion and measure channel performance."
+bundles = ["publishing"]
+skills = [
+    "attribution",
+    "competitor-profiling",
+    "cro",
+    "growth-loops",
+    "gtm-strategy",
+    "launch",
+    "marketing-psychology",
+    "product-marketing",
+    "reverse-engineer-marketing",
+]
 
 [roles.context]
 description = "Find agreed definitions and decisions in openctx or the project knowledge base."
@@ -140,7 +88,6 @@ skills = ["caveman"]
 [requires]
 grill-me = ["grilling"]
 subagent-driven-development = ["using-git-worktrees", "finishing-a-development-branch"]
-marketing-plan = ["marketing-ideas"]
 
 [agents]
 pi = ".agents"
@@ -170,67 +117,41 @@ finishing-a-development-branch = { category = "agents-workflow", source = "super
 subagent-driven-development = { category = "agents-workflow", source = "superpowers", path = "skills/subagent-driven-development" }
 using-git-worktrees = { category = "agents-workflow", source = "superpowers", path = "skills/using-git-worktrees" }
 verification-before-completion = { category = "agents-workflow", source = "superpowers", path = "skills/verification-before-completion" }
-# research
-last30days = { category = "research", source = "last30days", path = "skills/last30days" }
 # product
 ab-testing = { category = "product", source = "marketing", path = "skills/ab-testing", overrides = ["SKILL.md"] }
-analyze-feature-requests = { category = "product", source = "pm", path = "pm-product-discovery/skills/analyze-feature-requests", overrides = ["SKILL.md"] }
 beachhead-segment = { category = "product", source = "pm", path = "pm-go-to-market/skills/beachhead-segment", overrides = ["SKILL.md"] }
 brainstorm-experiments-existing = { category = "product", source = "pm", path = "pm-product-discovery/skills/brainstorm-experiments-existing", overrides = ["SKILL.md"] }
 brainstorm-experiments-new = { category = "product", source = "pm", path = "pm-product-discovery/skills/brainstorm-experiments-new", overrides = ["SKILL.md"] }
 cohort-analysis = { category = "product", source = "pm", path = "pm-data-analytics/skills/cohort-analysis", overrides = ["SKILL.md"] }
 competitor-analysis = { category = "product", source = "pm", path = "pm-market-research/skills/competitor-analysis", overrides = ["SKILL.md"] }
-customer-journey-map = { category = "product", source = "pm", path = "pm-market-research/skills/customer-journey-map", overrides = ["SKILL.md"] }
 customer-research = { category = "product", source = "marketing", path = "skills/customer-research", overrides = ["SKILL.md"] }
 identify-assumptions-existing = { category = "product", source = "pm", path = "pm-product-discovery/skills/identify-assumptions-existing", overrides = ["SKILL.md"] }
 identify-assumptions-new = { category = "product", source = "pm", path = "pm-product-discovery/skills/identify-assumptions-new", overrides = ["SKILL.md"] }
 interview-script = { category = "product", source = "pm", path = "pm-product-discovery/skills/interview-script", overrides = ["SKILL.md"] }
+last30days = { category = "product", source = "last30days", path = "skills/last30days" }
 market-sizing = { category = "product", source = "pm", path = "pm-market-research/skills/market-sizing", overrides = ["SKILL.md"] }
 monetization-strategy = { category = "product", source = "pm", path = "pm-product-strategy/skills/monetization-strategy", overrides = ["SKILL.md"] }
 north-star-metric = { category = "product", source = "pm", path = "pm-marketing-growth/skills/north-star-metric", overrides = ["SKILL.md"] }
-onboarding = { category = "product", source = "marketing", path = "skills/onboarding", overrides = ["SKILL.md"] }
-opportunity-solution-tree = { category = "product", source = "pm", path = "pm-product-discovery/skills/opportunity-solution-tree", overrides = ["SKILL.md"] }
 outcome-roadmap = { category = "product", source = "pm", path = "pm-execution/skills/outcome-roadmap", overrides = ["SKILL.md"] }
 pre-mortem = { category = "product", source = "pm", path = "pm-execution/skills/pre-mortem", overrides = ["SKILL.md"] }
 pricing = { category = "product", source = "marketing", path = "skills/pricing", overrides = ["SKILL.md", "references/pricing-page-teardown.md"] }
 prioritize-assumptions = { category = "product", source = "pm", path = "pm-product-discovery/skills/prioritize-assumptions", overrides = ["SKILL.md"] }
 prioritize-features = { category = "product", source = "pm", path = "pm-product-discovery/skills/prioritize-features", overrides = ["SKILL.md"] }
 product-strategy = { category = "product", source = "pm", path = "pm-product-strategy/skills/product-strategy", overrides = ["SKILL.md"] }
-signup = { category = "product", source = "marketing", path = "skills/signup", overrides = ["SKILL.md"] }
-stakeholder-map = { category = "product", source = "pm", path = "pm-execution/skills/stakeholder-map", overrides = ["SKILL.md"] }
 startup-canvas = { category = "product", source = "pm", path = "pm-product-strategy/skills/startup-canvas", overrides = ["SKILL.md"] }
 strategy-red-team = { category = "product", source = "pm", path = "pm-execution/skills/strategy-red-team", overrides = ["SKILL.md"] }
-summarize-interview = { category = "product", source = "pm", path = "pm-product-discovery/skills/summarize-interview", overrides = ["SKILL.md"] }
-user-segmentation = { category = "product", source = "pm", path = "pm-market-research/skills/user-segmentation", overrides = ["SKILL.md"] }
 value-proposition = { category = "product", source = "pm", path = "pm-product-strategy/skills/value-proposition", overrides = ["SKILL.md"] }
 # marketing
-ad-creative = { category = "marketing", source = "marketing", path = "skills/ad-creative", overrides = ["SKILL.md", "references/meta-creative-formats.md", "references/motion-video-ads.md", "references/short-form-video-specs.md"] }
-ads = { category = "marketing", source = "marketing", path = "skills/ads", overrides = ["SKILL.md", "references/creative-research-automation.md", "references/google-ads-audit-checklist.md", "references/meta-decision-system.md", "references/rsa-output-spec.md"] }
 attribution = { category = "marketing", source = "marketing", path = "skills/attribution", overrides = ["SKILL.md"] }
-co-marketing = { category = "marketing", source = "marketing", path = "skills/co-marketing", overrides = ["SKILL.md"] }
-cold-email = { category = "marketing", source = "marketing", path = "skills/cold-email", overrides = ["SKILL.md"] }
-community-marketing = { category = "marketing", source = "marketing", path = "skills/community-marketing", overrides = ["SKILL.md"] }
-competitive-battlecard = { category = "marketing", source = "pm", path = "pm-go-to-market/skills/competitive-battlecard", overrides = ["SKILL.md"] }
 competitor-profiling = { category = "marketing", source = "marketing", path = "skills/competitor-profiling", overrides = ["SKILL.md"] }
-competitors = { category = "marketing", source = "marketing", path = "skills/competitors", overrides = ["SKILL.md"] }
 content-strategy = { category = "marketing", source = "marketing", path = "skills/content-strategy", overrides = ["SKILL.md"] }
-copy-editing = { category = "marketing", source = "marketing", path = "skills/copy-editing", overrides = ["SKILL.md"] }
 copywriting = { category = "marketing", source = "marketing", path = "skills/copywriting", overrides = ["SKILL.md"] }
-cro = { category = "marketing", source = "marketing", path = "skills/cro", overrides = ["SKILL.md", "references/form.md"] }
+cro = { category = "marketing", source = "marketing", path = "skills/cro", overrides = ["SKILL.md", "references/form.md", "references/screen-simplification.md"] }
 growth-loops = { category = "marketing", source = "pm", path = "pm-go-to-market/skills/growth-loops", overrides = ["SKILL.md"] }
 gtm-strategy = { category = "marketing", source = "pm", path = "pm-go-to-market/skills/gtm-strategy", overrides = ["SKILL.md"] }
-ideal-customer-profile = { category = "marketing", source = "pm", path = "pm-go-to-market/skills/ideal-customer-profile", overrides = ["SKILL.md"] }
-influencer-marketing = { category = "marketing", source = "marketing", path = "skills/influencer-marketing", overrides = ["SKILL.md"] }
 launch = { category = "marketing", source = "marketing", path = "skills/launch", overrides = ["SKILL.md"] }
-market-segments = { category = "marketing", source = "pm", path = "pm-market-research/skills/market-segments", overrides = ["SKILL.md"] }
-marketing-ideas = { category = "marketing", source = "marketing", path = "skills/marketing-ideas", overrides = ["SKILL.md"] }
-marketing-plan = { category = "marketing", source = "marketing", path = "skills/marketing-plan", overrides = ["SKILL.md", "references/methodology.md", "references/ops-stack-mapping.md"] }
 marketing-psychology = { category = "marketing", source = "marketing", path = "skills/marketing-psychology", overrides = ["SKILL.md"] }
-offers = { category = "marketing", source = "marketing", path = "skills/offers", overrides = ["SKILL.md", "references/offer-formats.md"] }
-positioning-ideas = { category = "marketing", source = "pm", path = "pm-marketing-growth/skills/positioning-ideas", overrides = ["SKILL.md"] }
 product-marketing = { category = "marketing", source = "marketing", path = "skills/product-marketing", overrides = ["SKILL.md", "references/brand-voice.md"] }
-prospecting = { category = "marketing", source = "marketing", path = "skills/prospecting", overrides = ["SKILL.md", "references/demand-signals.md"] }
-public-relations = { category = "marketing", source = "marketing", path = "skills/public-relations", overrides = ["SKILL.md", "references/journalist-pitching.md", "references/media-outlets.md", "references/newsjacking.md", "references/podcast-guest-prep.md"] }
-referrals = { category = "marketing", source = "marketing", path = "skills/referrals", overrides = ["SKILL.md", "references/review-programs.md"] }
 reverse-engineer-marketing = { category = "marketing", source = "marketing", path = "skills/reverse-engineer-marketing", overrides = ["SKILL.md", "references/data-sources.md", "references/go-inside.md", "references/team-voices.md"] }
 social = { category = "marketing", source = "marketing", path = "skills/social", overrides = ["SKILL.md", "references/listening-sources-template.md", "references/listening.md", "references/ship-post.md"] }
+writing-clearly-and-concisely = { category = "marketing" }

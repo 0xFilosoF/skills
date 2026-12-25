@@ -1,6 +1,6 @@
 ---
 name: copywriting
-description: "When the user wants to write or rewrite page copy (homepage, landing, pricing, feature), or asks which headline, promise, or message to lead with. Diagnoses the input first (blank brief, real voice, or point edit) and changes only what it calls for. Claims must be supportable; a declined claim names the evidence that would unlock it. No AI tells like 'it's not X, it's Y' or 'no X, no Y, no Z'. For editing, see copy-editing. For emails, see emails. For the offer, see offers."
+description: "When the user wants to write or rewrite page copy (homepage, landing, pricing, feature), or asks which headline, promise, or message to lead with. Diagnoses the input first (blank brief, real voice, or point edit) and changes only what it calls for. Claims must be supportable; a declined claim names the evidence that would unlock it. No AI tells like 'it's not X, it's Y' or 'no X, no Y, no Z'. For editing, see writing-clearly-and-concisely."
 metadata:
   version: 2.4.1
 ---
@@ -152,7 +152,7 @@ A rationale or annotation is held to the same standard as the copy it explains.
 - Exclamation points? (remove them)
 - Marketing buzzwords without substance?
 
-For thorough line-by-line review, use the **copy-editing** skill after your draft.
+For thorough line-by-line review, use the **writing-clearly-and-concisely** skill after your draft.
 
 ---
 
@@ -383,12 +383,6 @@ For headlines and CTAs, provide 2-3 options:
 
 ## Related Skills
 
-- **copy-editing**: For polishing existing copy (use after your draft)
+- **writing-clearly-and-concisely**: For polishing existing copy (use after your draft)
 - **cro**: If page structure/strategy needs work, not just copy
-- **emails**: For email copywriting
-- **popups**: For popup and modal copy
 - **ab-testing**: To test copy variations
-
-**If the [designskills](https://github.com/zstvns/design-skills) library is installed**, hand off the visual work:
-
-- **web-design**: For designing and building the page from the finished copy

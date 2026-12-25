@@ -63,10 +63,10 @@ The [bundles example](../examples/bundles.toml) shows a project with two groups.
 | `--bundles review` | `code-review` and `grilling` |
 | `--roles engineering` | The `review` bundle plus `grill-me` and `evidence-driven-engineering` |
 | `--roles engineering --bundles onboarding` | The above plus `context-terms`. Both selections own `code-review`. |
-| `--bundles product-p0,marketing-p0` | 18 product and 11 marketing skills for common tasks |
-| `--roles product,marketing` | Both P0 and P1 groups, 60 skills in total |
+| `--bundles market-research` | `last30days`, `competitor-analysis`, `competitor-profiling` and `market-sizing` |
+| `--roles product,marketing` | 23 Product and 13 Marketing skills, including `last30days` |
 | `--roles agents-workflow,guided-implementation` | All five Superpowers workflows including the `delivery` bundle |
-| `--skills marketing-plan` | The plan and the `marketing-ideas` reference library |
+| `--bundles publishing` | `content-strategy`, `copywriting`, `social` and `writing-clearly-and-concisely` |
 
 The team manifest snapshots the groups and their members. The project lock
 records resolved skills, checksums and owners. Bundles share the same source

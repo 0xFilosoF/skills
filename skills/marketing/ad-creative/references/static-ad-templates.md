@@ -1,1 +1,0 @@
-../../../../upstreams/marketing/skills/ad-creative/references/static-ad-templates.md

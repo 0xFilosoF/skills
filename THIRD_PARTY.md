@@ -6,7 +6,7 @@ Each imported package keeps its own terms.
 
 ## Imported skills
 
-[ryvz.toml](ryvz.toml) maps 69 imported skills to seven Git submodules.
+[ryvz.toml](ryvz.toml) maps 43 imported skills to seven Git submodules.
 [ryvz.lock](ryvz.lock) records full commits and SHA-256 digests of the registered
 notice files. The [category indexes](skills/engineering/README.md) link to
 the selected source directories, including [product skills](skills/product/README.md).
@@ -29,11 +29,18 @@ evaluation directories and the promotional assets in last30days are excluded.
 ## Local adaptations
 
 The [Product](skills/product/README.md) and [Marketing](skills/marketing/README.md)
-indexes link to each adapted skill and its pinned original. The 31 PM Skills
-and 29 Marketing Skills packages reuse openctx or existing project knowledge
+indexes link to each adapted skill and its pinned original. The 21 PM Skills
+and 13 Marketing Skills packages reuse openctx or existing project knowledge
 for definitions, audience and positioning. The [generator](scripts/knowledge.py)
 also adjusts companion documents and links to resources outside each package.
 Unchanged resources and MIT notices come from the corresponding submodule.
+
+[Writing Clearly and Concisely](skills/marketing/writing-clearly-and-concisely/SKILL.md)
+adapts the writing skill by [Josh Thomas](https://github.com/joshuadavidthomas/agent-skills)
+and the composition principles in William Strunk Jr.'s *The Elements of Style*
+(1918). The supplied material also credits [obra/the-elements-of-style](https://github.com/obra/the-elements-of-style)
+and [Wikipedia's guide to signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing).
+This package includes a concise editing guide and [the MIT notice](skills/marketing/writing-clearly-and-concisely/LICENSE).
 
 The local [code-review](skills/engineering/code-review/SKILL.md) and
 [grilling](skills/engineering/grilling/SKILL.md) skills adapt Matt Pocock's

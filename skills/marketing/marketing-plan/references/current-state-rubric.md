@@ -1,1 +1,0 @@
-../../../../upstreams/marketing/skills/marketing-plan/references/current-state-rubric.md

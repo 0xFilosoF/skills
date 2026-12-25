@@ -1,6 +1,6 @@
 ---
 name: cro
-description: "When the user wants more conversions from a page or form, or asks why a page isn't converting, what to change first, or whether to add or remove a field or element: landing and pricing pages, lead forms, or a URL shared for feedback. For signup flows, see signup. For activation, see onboarding. For popups, see popups. For running the test, see ab-testing."
+description: "When the user wants more conversions from a page or form, or asks why a page isn't converting, what to change first, or whether to add or remove a field or element: landing and pricing pages, lead forms, or a URL shared for feedback. For running the test, see ab-testing."
 metadata:
   version: 2.2.1
 ---
@@ -204,8 +204,6 @@ When recommending experiments, consider tests for:
 
 ## Related Skills
 
-- **signup**: If the issue is in the signup process itself
-- **popups**: If considering popups as part of the strategy
 - **copywriting**: If the page needs a complete copy rewrite
 - **ab-testing**: To properly test recommended changes
 

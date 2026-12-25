@@ -1,1 +1,0 @@
-../../../../upstreams/marketing/skills/public-relations/references/crisis-communications.md

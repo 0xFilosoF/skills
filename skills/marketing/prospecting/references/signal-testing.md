@@ -1,1 +1,0 @@
-../../../../upstreams/marketing/skills/prospecting/references/signal-testing.md

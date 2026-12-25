@@ -1,6 +1,6 @@
 ---
 name: pricing
-description: "When the user wants to set pricing and packaging, or asks what to charge, whether to raise prices, or how to move existing customers: tiers, value metrics, per-seat vs usage, freemium and trials, willingness to pay, pricing pages. For in-app upgrade screens, see paywalls. For offers on services, courses, and high-ticket B2B, see offers."
+description: "When the user wants to set pricing and packaging, or asks what to charge, whether to raise prices, or how to move existing customers: tiers, value metrics, per-seat vs usage, freemium and trials, willingness to pay, pricing pages."
 metadata:
   version: 2.1.8
 ---
@@ -225,7 +225,7 @@ A price change is a rollout, not a switch you flip. Sequence it to de-risk:
 
 Expect — and accept — some churn. The customers most likely to leave over a justified increase are usually your least-profitable, highest-support, most price-sensitive accounts.
 
-For existing-customer communication, use the optional **emails** skill's `references/price-change-sequence.md` when available: heads-up, reminder, and effective-date templates with permanent or temporary grandfathering variants. Honor the actual contract and account-level billing dates when choosing the branch.
+For existing-customer communication, use a sequence of price-change notices: heads-up, reminder, and effective-date templates with permanent or temporary grandfathering variants. Honor the actual contract and account-level billing dates when choosing the branch.
 
 ---
 
@@ -299,12 +299,7 @@ The AI-readiness fixes are usually high-impact, low-effort (put prices in text, 
 
 ## Related Skills
 
-- **churn-prevention**: For cancel flows, save offers, and reducing revenue churn
 - **cro**: For optimizing pricing page conversion
-- **ai-seo**: For making the pricing page extractable/citable by AI (the teardown's AI-agent-readiness axis)
-- **schema**: For Product/Offer structured data so machines can read your tiers and prices
 - **copywriting**: For pricing page copy
 - **marketing-psychology**: For pricing psychology principles
 - **ab-testing**: For testing pricing changes
-- **revops**: For deal desk processes and pipeline pricing
-- **sales-enablement**: For proposal templates and pricing presentations

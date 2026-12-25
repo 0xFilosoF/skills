@@ -1,1 +1,0 @@
-../../../../upstreams/marketing/skills/ads/references/b2b-paid-playbook.md

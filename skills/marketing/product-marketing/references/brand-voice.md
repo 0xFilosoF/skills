@@ -68,7 +68,7 @@ Same fictional brand. The "before" versions are what a generic draft looks like;
 
 ## Words
 
-General AI-sounding words and plain swaps are already covered in **copywriting** (`references/ai-tells.md`) and **copy-editing** (`references/plain-english-alternatives.md`). The brand word list is for terms specific to this brand:
+General AI-sounding words and plain swaps are already covered in **copywriting** (`references/ai-tells.md`) and **writing-clearly-and-concisely** (`references/editing.md`). The brand word list is for terms specific to this brand:
 
 | List | What goes in it | Example |
 |---|---|---|
@@ -94,7 +94,7 @@ Refresh it from their recent writing every quarter or so, and fold in the edits 
 ## How other skills apply it
 
 - **Drafting skills** (copywriting, emails, social, ad-creative, cold-email, launch): read the attributes and the tone row for the channel before writing. Check the draft against each attribute's "doesn't mean" column before handing it over.
-- **copy-editing**: in its voice pass, judge the draft against the profile instead of general taste. Flag lines that break an attribute and say which one.
+- **writing-clearly-and-concisely**: in its voice pass, judge the draft against the profile instead of general taste. Flag lines that break an attribute and say which one.
 - **Brand-voice review output:** the revised copy, then one line per change naming the attribute or tone rule it serves. Skip the line when the change is a plain typo or fact fix.
 - **When samples conflict with the profile:** if top-performing copy keeps breaking the profile in the same way, the profile is probably wrong. Raise it with the user, log it in the **Learnings** section of the context file, and update the profile if they agree.
 

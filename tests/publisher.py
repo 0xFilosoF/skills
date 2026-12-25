@@ -59,6 +59,7 @@ with tempfile.TemporaryDirectory() as directory:
     git(project, "config", "--global", "user.email", "fixture@example.invalid")
     git(project, "init", "-q")
     shutil.copy(root / "install.sh", project)
+    shutil.copy(root / "Cargo.toml", project)
     shutil.copytree(
         root / "scripts",
         project / "scripts",

@@ -36,15 +36,20 @@ without Python, Rust or `ryvz`. Some skills use additional tools at runtime.
 | Category | Skills | Examples |
 | --- | ---: | --- |
 | [Engineering](skills/engineering/README.md) | 6 | `evidence-driven-engineering`, `code-review`, `grilling` |
-| [Product](skills/product/README.md) | 30 | `startup-canvas`, `interview-script`, `pricing` |
-| [Marketing](skills/marketing/README.md) | 30 | `gtm-strategy`, `competitor-profiling`, `marketing-plan` |
+| [Product](skills/product/README.md) | 23 | `interview-script`, `pricing`, `last30days` |
+| [Marketing](skills/marketing/README.md) | 13 | `gtm-strategy`, `copywriting`, `writing-clearly-and-concisely` |
 | [Agents workflow](skills/agents-workflow/README.md) | 5 | `using-git-worktrees`, `subagent-driven-development` |
-| [Research](skills/research/README.md) | 1 | `last30days` |
 | [Core](skills/core/README.md) | 2 | `context-terms`, `ryvz` |
 
-The Product and Marketing indexes mark common tasks **P0** and more specific
-questions **P1**. Try `competitor-analysis` to discover who serves a market.
-Use `competitor-profiling` when you already have company names or URLs.
+Try `competitor-analysis` to discover who serves a market. Use
+`competitor-profiling` when you already have company names or URLs.
+For a landing page, `copywriting` helps choose the message. For an article,
+release note or a draft that needs a clearer voice, try
+[writing-clearly-and-concisely](skills/marketing/writing-clearly-and-concisely/SKILL.md).
+
+```sh
+npx skills add 0xFilosoF/skills --skill writing-clearly-and-concisely --agent codex --copy -y
+```
 
 Engineering, Product and Marketing skills look up agreed facts in an existing
 [openctx](https://github.com/0xFilosoF/openctx) workspace when available.
@@ -57,7 +62,6 @@ together when you need the full workflow.
 | Selection | Also select |
 | --- | --- |
 | `grill-me` | `grilling` |
-| `marketing-plan` | `marketing-ideas` for its library of tactics |
 | `subagent-driven-development` | `using-git-worktrees`, `finishing-a-development-branch` |
 
 Use agent delegation only where permitted. `last30days` uses Python 3.12+ for
@@ -87,7 +91,7 @@ Use one installer per destination.
 
 ### Full installation
 
-From the checkout, install **all 74 skills and all four commands** with
+From the checkout, install **all 49 skills and all four commands** with
 Python 3.12+, Rust 1.94+, Cargo and a native linker.
 
 ```sh
@@ -114,9 +118,9 @@ separate. Run `./install.sh help` for individual installs and see the
 
 A **bundle** groups skills. A **role** describes when the agent might use
 them. The `engineering` role includes the `review` bundle, `grill-me` and
-`evidence-driven-engineering`. For the 29 most common Product and Marketing
-tasks, select `--bundles product-p0,marketing-p0`. Run `ryvz bundles` to
-see all ten groups. The CLI and the user installer resolve `[requires]`
+`evidence-driven-engineering`. Use `--roles product,marketing` for both
+collections or `--bundles publishing` for writing and editing.
+Run `ryvz bundles` to see all six groups. The CLI and the user installer resolve `[requires]`
 automatically.
 
 From this checkout, build with Rust 1.94+ and a native linker.

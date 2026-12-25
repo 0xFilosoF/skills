@@ -1,6 +1,6 @@
 ---
 name: content-strategy
-description: "When the user wants to plan content, or asks which topic or piece to prioritize, what to write about, or why posts bring no customers: topic clusters, editorial calendars, roadmaps tied to customers and search. For writing pieces, see copywriting. For SEO audits, see seo-audit. For social content, see social."
+description: "When the user wants to plan content, or asks which topic or piece to prioritize, what to write about, or why posts bring no customers: topic clusters, editorial calendars, roadmaps tied to customers and search. For writing pieces, see copywriting. For social content, see social."
 metadata:
   version: 2.1.9
 ---
@@ -448,11 +448,5 @@ Visual or structured representation of how content interconnects.
 ## Related Skills
 
 - **copywriting**: For writing individual content pieces
-- **seo-audit**: For technical SEO and on-page optimization
-- **link-building**: For earning links to the content and the pages it supports
-- **ai-seo**: For optimizing content for AI search engines and getting cited by LLMs
-- **programmatic-seo**: For scaled content generation
-- **site-architecture**: For page hierarchy, navigation design, and URL structure
-- **emails**: For email-based content
 - **social**: For social media content, content atomization, and repurposing execution
 - **launch**: For the ORB channel-type playbook and launch-day distribution

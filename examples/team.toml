@@ -39,7 +39,6 @@ skills = [
 
 [requires]
 grill-me = ["grilling"]
-marketing-plan = ["marketing-ideas"]
 subagent-driven-development = [
     "finishing-a-development-branch",
     "using-git-worktrees",

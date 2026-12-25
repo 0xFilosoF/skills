@@ -145,7 +145,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     break
                 except OSError:
                     time.sleep(0.05)
-            selected = ["code-review", "pricing", "marketing-ideas", "evidence-driven-engineering", "subagent-driven-development"]
+            selected = ["code-review", "pricing", "writing-clearly-and-concisely", "evidence-driven-engineering", "subagent-driven-development"]
             cmd = [
                 "npx",
                 "--offline",

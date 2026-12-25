@@ -1,1 +1,0 @@
-../../../../upstreams/marketing/skills/ads/references/linkedin-b2b-playbook.md
