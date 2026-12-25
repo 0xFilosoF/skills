@@ -1,0 +1,231 @@
+# CLI reference
+
+Run `ryvz --help` or `ryvz <command> --help` for flags. Project commands
+search upwards until they find either project file or reach a Git boundary.
+An incomplete pair stops the search. `init` and `plan` target the current
+directory. Start them in an application with no existing ryvz project files.
+
+## Start a project
+
+```sh
+ryvz list
+ryvz plan --roles engineering --bundles onboarding --agents codex,pi
+ryvz init --roles engineering --bundles onboarding --agents codex,pi
+ryvz doctor
+```
+
+Run `ryvz init` alone for the terminal menu. Keep the defaults with Enter,
+move with ↑ and ↓ and toggle with Space. Select roles and agents, then extras.
+Choose **Pick individual skills** for an additional list. The review shows
+the destination and separates files on disk from skills available on demand.
+Press **y** to confirm. Enter at confirmation declines. Esc or Ctrl+C cancels.
+
+The menu requires a terminal on stdin and stderr and a terminal type other
+than `dumb`. `--from` alone still permits the menu. Any selection flag skips
+it. Pass a selection to `plan` and to scripts. `--agents` by itself needs a
+selection too. Comma-separated lists are accepted for all four ID flags.
+
+| Flag | Effect |
+| --- | --- |
+| `--roles engineering,product` | Copy these role definitions into the application. The menu preselects engineering. |
+| `--agents codex,pi` | Record the intended clients. The default is codex. |
+| `--bundles review,onboarding` | Select these groups with or without a role. See [bundles](#bundles). |
+| `--skills ponytail` | Include extra individual skills. The entry skill is always included. |
+| `--minimal` | Write just the entry skill. With no role, bundle or individual selection, include all built-in roles on demand. |
+| `--openctx` | Include context-terms and the context role when defined. Enable a strict workspace check during onboarding. |
+| `--from SOURCE` | Choose the publisher. The default is `builtin`. |
+
+Run `ryvz list --from ../skills` to inspect an initialized local publisher.
+`--from owner/repo` resolves the default branch once and records the full
+commit. `--from owner/repo@COMMIT` accepts an exact 40- or 64-digit hexadecimal
+commit ID. Review the publisher before using it. Resolving a remote source can
+contact GitHub even during a preview. Minimal mode requires `builtin`.
+
+`ryvz init` writes [a project manifest](../examples/team.toml), a project lock
+and a single `.agents/skills/` tree. Commit `ryvz.toml` and `ryvz.lock` together.
+Keep the same build available when using the built-in skills. Git publishers
+need network access to restore missing packages. A relative local source path
+is resolved from the project directory and can change over time.
+
+## Bundles
+
+The [source manifest](../ryvz.toml) defines groups in `[bundles.<id>]`.
+Select one with `ryvz init --bundles review`. To do this in the menu, clear
+the default role with Space, confirm your agents and select **Bundle · review**.
+The [bundles example](../examples/bundles.toml) shows a project with two groups.
+
+| Selection | What stays installed besides the entry skill |
+| --- | --- |
+| `--bundles review` | `code-review` and `grilling` |
+| `--roles engineering` | The `review` bundle plus `grill-me` |
+| `--roles engineering --bundles onboarding` | The above plus `context-terms`. Both selections own `code-review`. |
+
+The team manifest snapshots the groups and their members. The project lock
+records resolved skills, checksums and owners. Bundles share the same source
+revision. A bundle carries no execution order or instructions for the agent.
+Selecting `onboarding` alone leaves the openctx integration disabled.
+
+## Inspect and restore
+
+| Command | Result |
+| --- | --- |
+| `ryvz list` | Publisher roles, bundles, grouped skills and agent IDs |
+| `ryvz categories` | Category JSON from a publisher in the current directory or the built-in skills |
+| `ryvz roles` | Active team and personal role summaries |
+| `ryvz role engineering` | JSON with referenced bundles, resolved skills, descriptions and requirements |
+| `ryvz bundles` | Named groups and direct members in the current manifest, or the built-in groups outside a project |
+| `ryvz bundle review` | Roles using this group and verified skill descriptions, including dependencies |
+| `ryvz tools` | Check PATH and show optional setup commands without executing or installing anything |
+| `ryvz why grilling` | A locked item's upstream, digests and owners |
+| `ryvz read code-review [FILE.md]` | Verified Markdown, defaulting to `SKILL.md` |
+| `ryvz doctor` | Verify the manifest, lock, installed trees and embedded on-demand entries without writing |
+| `ryvz sync` | Restore missing packages using the current lock |
+| `ryvz onboard` | Run a frozen sync and then the configured openctx check |
+
+A complete locked installation can be checked offline. Digests cover paths
+and bytes. They omit timestamps, empty directories, executable bits and model
+state. Clients reading files directly can bypass CLI verification. For
+instructions that need scripts on disk, use a full installation.
+
+## Review an update
+
+Maintainers edit `ryvz.toml`. Role and bundle definitions are a project
+snapshot. Copy any new definitions or dependencies you want from the approved
+publisher. A bundle declaration alone installs nothing. Use `project.bundles`
+to keep a bundle independent of a role. A dependency can have several owners.
+
+```sh
+ryvz preview
+ryvz lock
+git diff -- ryvz.toml ryvz.lock
+ryvz doctor
+```
+
+`preview` shows changes without writing. `lock` applies the reviewed selection
+and replaces the lock last. A clean package can be removed when its last owner
+goes away. `sync` keeps the lock frozen.
+
+Before pulling a team update, save the previous **application** commit.
+This matters when old files will lose their owner or change their digest.
+
+```sh
+previous=$(git rev-parse HEAD)
+git pull --ff-only
+ryvz preview --previous "$previous"
+ryvz sync --previous "$previous"
+ryvz doctor
+```
+
+With `--previous`, both commands compare the old pair in Git with the current
+frozen selection. Plain `sync` cannot infer ownership after an entry has gone.
+Preserve locally edited or unmanaged directories outside the managed path,
+inspect them and retry. Keep the old lock available for comparison.
+
+An apply uses `.ryvz-applying` as a guard and `.ryvz-stage-*` for new files and
+backups. It rechecks the affected paths and attempts rollback on write errors.
+After an interruption, stop other writers, preserve the stage and backups,
+and compare the manifest, lock and affected skills against a known good copy.
+Restore a consistent pair and any local edits before removing a stale guard.
+Run `ryvz doctor` before resuming. Multi-directory changes have no automatic
+crash recovery.
+
+## Personal roles
+
+In a locked project with code-review, try a private role using a team skill.
+
+```sh
+ryvz role add my-review --description "Review changes before I send them." --skills code-review
+ryvz role my-review
+ryvz role remove my-review
+```
+
+`--bundles` accepts project bundles. For an existing private skill use
+`user:rust-style` under `~/.agents/skills/` or `local:company-style` under the
+project's `.agents/skills/`. Supply a matching `name` and a nonempty
+`description` in `SKILL.md`. A personal skill cannot shadow a locked ID.
+See the [example profile](../examples/personal.toml).
+
+Roles live in `$XDG_CONFIG_HOME/ryvz/projects/<path-sha256>/ryvz.toml`, with
+`~/.config` as the default configuration root. The key hashes the canonical
+checkout path. Adding or removing a role leaves project files and skill
+contents untouched. Recheck mutable personal references after a team update.
+
+## Optional integrations
+
+Run `./install.sh` commands from the publisher checkout. All client setup
+requires a separate action. `ryvz hooks print codex` shows a template.
+`./install.sh hooks codex` installs it for the user. Review the result and
+approve it in the client. A changed JSON file gets a backup before the merge.
+A differing TypeScript adapter needs a manual merge.
+
+| Client ID | Adapter or discovery |
+| --- | --- |
+| `codex` | `$CODEX_HOME/hooks.json`, default `~/.codex/hooks.json` |
+| `claude-code` | `$CLAUDE_CONFIG_DIR/settings.json`, default `~/.claude/settings.json`. `ryvz adapter claude-code` prints optional shell commands for project links. |
+| `opencode` | `$XDG_CONFIG_HOME/opencode/plugins/ryvz-on-demand/index.ts` |
+| `pi` | `$PI_CODING_AGENT_DIR/extensions/ryvz.ts`, default `~/.pi/agent/extensions/ryvz.ts` |
+| `antigravity` | [Plugin](../hooks/antigravity/) installed through `agy` |
+| `cursor`, `gemini-cli`, `github-copilot` | Check shared directory discovery in the installed client. No ryvz hook installer. |
+
+`ryvz hook CLIENT` consumes a host event on stdin and returns JSON. It selects
+no skills based on prompt text. A valid `UserPromptSubmit` gets a short list
+of roles and explicitly selected project bundles. Malformed or oversized
+input returns `{}`. Use the [manual checks](../examples/model-checks.md)
+to test actual host behavior.
+
+### Tool installation
+
+Run `ryvz tools` anywhere. It checks for openctx and RTK on PATH without
+running either executable. If a tool is already available, check its version
+with `openctx --version` or `rtk --version` before using it.
+
+The optional `./install.sh` commands fetch the exact commit from the
+[repository lock](../ryvz.lock) into a temporary directory, verify the
+registered notices and run `cargo install --locked`. The checkout is removed
+after the build. Use a separate `RYVZ_PREFIX` to keep an existing build.
+These binaries have their own updates and stay outside application locks.
+Agents can report missing tools. Installation and hook changes require an
+explicit request.
+
+### openctx
+
+Install the separate tool with `./install.sh openctx`. Enable `--openctx`
+at project creation or review a `project.openctx` change with `preview` and
+`lock`. Choosing only the context role makes the instructions available.
+The integration uses an existing authorized workspace containing `openctx.toml`.
+It defaults to the project root. Use an absolute path for a separate checkout.
+See the [complete example](../examples/README.md#look-up-a-product-metric).
+
+```sh
+export RYVZ_OPENCTX_ROOT="$HOME/work/skills/examples/openctx"
+ryvz context check
+ryvz context search "active user"
+ryvz context get local:terms/active-user
+```
+
+`ryvz context` runs the strict check too. An onboarding check failure leaves
+successfully restored skills in place. Correct access or configuration and
+retry. The lock contains no workspace documents or access credentials.
+
+### Standalone skills and tools
+
+`RYVZ_PREFIX` defaults to `~/.local` and `RYVZ_USER_SKILLS` to `~/.agents/skills`.
+Use absolute paths. `./install.sh skill ID` installs a package with notices and
+records an ownership receipt in `$RYVZ_PREFIX/share/ryvz/receipts/`. Existing
+unmanaged or edited packages stop the operation.
+
+- `./install.sh last30days` also installs a launcher under `$RYVZ_PREFIX/bin`.
+  Review the helper and run `last30days --preflight` before enabling external
+  providers. A team installation of the skill creates no global launcher.
+- RTK filters command output independently of ryvz.
+  `./install.sh rtk-core` builds the core. `./install.sh rtk` includes the engine.
+  Inspect `./install.sh rtk-hooks codex` before opting into `--apply`. For
+  OpenCode the pinned RTK also configures Claude Code. Applying that combination
+  requires `./install.sh rtk-hooks opencode+claude --apply`.
+
+## Exit status
+
+Success and declining final confirmation return 0. Operational errors return
+1, argument parsing errors return 2, and interrupting the terminal dialog with
+Esc or Ctrl+C returns 130. Use `plan` in scripts when the only desired result
+is a preview.

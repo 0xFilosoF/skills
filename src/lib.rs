@@ -1,0 +1,22 @@
+//! ryvz manages one shared project skill tree and a reproducible lock.
+//!
+//! [run] is the command-line entry point. Use [command] to inspect the Clap
+//! interface without opening a project or resolving any sources.
+#![warn(missing_docs)]
+
+mod cli;
+mod config;
+mod context;
+mod hash;
+mod hooks;
+mod init;
+mod lock;
+mod profile;
+mod project;
+mod runtime;
+mod source;
+mod sync;
+mod upstream;
+mod workspace;
+
+pub use cli::{command, run};

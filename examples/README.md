@@ -1,0 +1,93 @@
+# Try ryvz
+
+Start each example in the root of the skills repository after
+[installing ryvz](../README.md#quick-start). Each block uses a temporary
+directory and leaves your shell in the original checkout.
+
+## Review a pull request
+
+Use the `review` bundle for code review and design questions. This example
+uses the default agent, Codex. It works offline with the built-in skills.
+
+```sh
+(
+  set -e
+  cd "$(mktemp -d)"
+  ryvz plan --bundles review
+  ryvz init --bundles review
+  ryvz bundle review
+  ryvz why code-review
+  ryvz doctor
+)
+```
+
+The plan adds `ryvz`, `code-review` and `grilling`. The owner of `code-review`
+is `bundle:review`. In your agent, try “Review the diff against main and
+flag missing test cases.”
+
+## Share a skill between bundles
+
+[bundles.toml](bundles.toml) is a complete project manifest. It selects two
+named groups without defining roles. Start from it to customize the members.
+
+```sh
+(
+  set -e
+  project=$(mktemp -d)
+  cp examples/bundles.toml "$project/ryvz.toml"
+  cd "$project"
+  ryvz preview
+  ryvz lock
+  ryvz bundles
+  ryvz why code-review
+)
+```
+
+The lock lists `bundle:review` and `bundle:onboarding` as owners of the same
+skill. To drop onboarding, set `bundles = ["review"]` under `[project]` and
+run `ryvz preview`. Only `context-terms` is removed when you run `ryvz lock`.
+The unused definition can stay in the manifest.
+
+## Set up a team
+
+The `engineering` role brings in `review`. This team also selects `onboarding`
+and enables openctx. The resulting manifest matches [team.toml](team.toml).
+
+```sh
+(
+  set -e
+  cd "$(mktemp -d)"
+  ryvz init --roles engineering --bundles onboarding \
+    --agents codex,claude-code,opencode,pi --openctx
+  ryvz role engineering
+  ryvz why code-review
+  ryvz doctor
+)
+```
+
+Keep `ryvz.toml` and `ryvz.lock` together in the application repository.
+[personal.toml](personal.toml) shows a developer's private role referencing
+a team bundle and their own `user:rust-style` skill. See
+[personal roles](../docs/cli.md#personal-roles) for the CLI commands.
+
+## Look up a product metric
+
+Run `ryvz tools` to check for openctx. If needed, build it with
+`./install.sh openctx` from the skills repository. The included
+[workspace](openctx/openctx.toml) has one definition for the dashboard.
+
+```sh
+(
+  set -e
+  export RYVZ_OPENCTX_ROOT="$PWD/examples/openctx"
+  cd "$(mktemp -d)"
+  ryvz init --openctx
+  ryvz onboard
+  ryvz context search "active user"
+  ryvz context get local:terms/active-user
+)
+```
+
+According to the [example definition](openctx/knowledge/terms/active-user.md),
+signing in alone does not count. A user who edits three documents on the
+same day counts once. Try these [host checks](model-checks.md) with an agent.

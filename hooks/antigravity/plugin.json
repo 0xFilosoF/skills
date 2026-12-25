@@ -1,0 +1,7 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "ryvz-on-demand",
+  "version": "0.1.0",
+  "description": "Suggest trusted project skills for the current task.",
+  "extensions": {"com.google.antigravity": {}}
+}

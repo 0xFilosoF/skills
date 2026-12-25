@@ -1,0 +1,38 @@
+schema = 2
+
+[project]
+source = "builtin"
+agents = [
+    "claude-code",
+    "codex",
+    "opencode",
+    "pi",
+]
+bundles = ["onboarding"]
+skills = []
+openctx = true
+minimal = false
+
+[roles.context]
+description = "Check agreed terms and rules in an openctx workspace."
+skills = ["context-terms"]
+
+[roles.engineering]
+description = "Review code and question design decisions."
+bundles = ["review"]
+skills = ["grill-me"]
+
+[bundles.onboarding]
+skills = [
+    "code-review",
+    "context-terms",
+]
+
+[bundles.review]
+skills = [
+    "code-review",
+    "grilling",
+]
+
+[requires]
+grill-me = ["grilling"]

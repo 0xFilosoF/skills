@@ -1,0 +1,35 @@
+name: Release from CHANGELOG
+on:
+  workflow_call:
+permissions:
+  contents: write
+
+jobs:
+  github:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Extract a new dated entry for this CLI version
+        id: notes
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          tag=$(python3 scripts/release.py "$BEFORE" "$RUNNER_TEMP/ryvz-notes.md")
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Create the tag and GitHub Release at the tested commit
+        if: steps.notes.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.notes.outputs.tag }}
+        run: |
+          if git show-ref --verify --quiet "refs/tags/$TAG"; then
+            test "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$GITHUB_SHA"
+            if gh release view "$TAG" >/dev/null; then exit 0; fi
+          fi
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "ryvz $TAG" \
+            --notes-file "$RUNNER_TEMP/ryvz-notes.md"

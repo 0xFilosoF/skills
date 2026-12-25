@@ -1,0 +1,106 @@
+# Sources and notices
+
+The [root license](LICENSE) covers original work by Roman Lashnev. The notices
+below accompany the original skills and the Rust code derived from Mars.
+Each imported package keeps its own terms.
+
+## Imported skills
+
+[ryvz.toml](ryvz.toml) maps the 12 imported skills to five Git submodules.
+[ryvz.lock](ryvz.lock) records full commits and SHA-256 digests of the registered
+notice files. The [category indexes](skills/engineering/README.md) link to
+the selected source directories, including [product skills](skills/product/README.md).
+
+| Source | Content | Notices kept with installed packages |
+| --- | --- | --- |
+| [mattpocock/skills](https://github.com/mattpocock/skills) | Code review, grill-me and grilling | MIT |
+| [phuryn/pm-skills](https://github.com/phuryn/pm-skills) | Product discovery, strategy and market analysis | MIT |
+| [JuliusBrussee/caveman](https://github.com/JuliusBrussee/caveman) | Caveman skill | Apache-2.0 `LICENSE`, `LICENSE-MIT`, `LICENSING.md` and `NOTICE` |
+| [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) | Minimal changes | MIT |
+| [mvanhorn/last30days-skill](https://github.com/mvanhorn/last30days-skill) | Research skill and Python launcher | MIT and nested vendor notices |
+
+The source archive contains links and pins. The compiled executable embeds
+selected files and notices. Installation retains package-local notices and
+adds repository notices, using `UPSTREAM-` if a name is taken. Top-level
+evaluation directories and the promotional assets in last30days are excluded.
+The [ryvz](skills/core/ryvz/LICENSE) and
+[context-terms](skills/core/context-terms/LICENSE) skills retain the original
+MIT notice from the supplied source. A standalone install copies just one
+skill directory. Its notice credits the original skills contributors even
+when the repository's root files are absent.
+
+Review nested notices, scripts and dependencies when a pin changes. Source
+checks verify the recorded bytes. Review distribution terms separately before
+sharing a compiled binary or exporting installed skills. Third-party installers
+choose their own set of files.
+
+## Other software
+
+- [openctx](https://github.com/0xFilosoF/openctx) and
+  [RTK](https://github.com/rtk-ai/rtk) build separately on request. The
+  publisher lock also pins their notice files. Review RTK's engine and proxy
+  terms before distributing a full build.
+- [Cargo.lock](Cargo.lock) records Rust dependencies. See [deny.toml](deny.toml)
+  for the dependency review policy.
+- [SKM](https://github.com/skills-yaml/skm/tree/3a2e359e71e83f342e21cdcded73fecfb22eda5d)
+  informed bundle expansion, shared membership, preflight checks and rollback.
+  The implementation here was written independently.
+
+## Mars
+
+[Mars 0.52.0](https://github.com/haowjy/mars-agents/tree/288a07d140baf30e08f659ad128fcfac14d14184)
+provided the hashing routines in [src/hash.rs](src/hash.rs) and the basis for
+the [diff](src/sync/diff.rs) and [lock](src/lock.rs) models.
+
+```text
+MIT License
+
+Copyright (c) 2026 Jimmy Yao
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## Original skills and installer
+
+The core skills and installer were adapted from the supplied MVP snapshot
+at commit `5db64a83d628e9d94952c14d803db6c6b78bf1d8`.
+
+```text
+MIT License
+
+Copyright (c) 2026 skills contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

@@ -1,0 +1,4 @@
+[roles.my-backend]
+description = "Review Rust changes with project definitions and my own Rust conventions."
+bundles = ["onboarding"]
+skills = ["code-review", "user:rust-style"]

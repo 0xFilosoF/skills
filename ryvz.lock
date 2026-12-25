@@ -1,0 +1,50 @@
+# Generated publisher lock. Review changes with the Git submodule revisions.
+publisher = 1
+
+[sources.caveman]
+repository = "JuliusBrussee/caveman"
+revision = "95227c7c981aa64e97c2398cb3d704e2612fe4b7"
+[sources.caveman.notices]
+"LICENSE" = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+"LICENSE-MIT" = "5eb826cd03151bcc7cce3f80d40e87733237fedfc6c36d6908aca5fd650a0bdb"
+"LICENSING.md" = "a6ba0a54e02dad038d8d03272106565e9ee7dd0549b70b9bea35e61be8c410ae"
+"NOTICE" = "14a6f7ba4406a876c904dd2a167cd4f05d348cb3e53af2a3c5164b724ba7c129"
+
+[sources.last30days]
+repository = "mvanhorn/last30days-skill"
+revision = "d95277f2d684b4004383158cd71772e82dfd5cdb"
+[sources.last30days.notices]
+"LICENSE" = "31803213a789825dc419de43542381e1d570b4408cf2bcf2e8a9947a6d3fd2ab"
+
+[sources.matt]
+repository = "mattpocock/skills"
+revision = "688f28b1fffc493a91d0d92f4a41ec1a8a853194"
+[sources.matt.notices]
+"LICENSE" = "0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5"
+
+[sources.openctx]
+repository = "0xFilosoF/openctx"
+revision = "f84c58adce256b8655de96aebf78195827c746be"
+[sources.openctx.notices]
+"LICENSE" = "8ada45cd9f843acf64e4722ae262c622a2b3b3007c7310ef36ac1061a30f6adb"
+"THIRD_PARTY.md" = "ee7dbd41f8f5d62d7b8cfb7b09c989bc2648027a6c944c1c8f87c3fdaea19220"
+
+[sources.pm]
+repository = "phuryn/pm-skills"
+revision = "9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef"
+[sources.pm.notices]
+"LICENSE" = "a2c922f9b81b4f40347ddfa79c38eda0f1278b5a6d108bd4099b4da254c774ee"
+
+[sources.ponytail]
+repository = "DietrichGebert/ponytail"
+revision = "c01848810e995f356b91dfcf5d1d24fa8c5dda67"
+[sources.ponytail.notices]
+"LICENSE" = "fb1bc6909ac3ef82d5c22106e32ef682b0cff66788fa915fb9b53b15c9d2f3ab"
+
+[sources.rtk]
+repository = "rtk-ai/rtk"
+revision = "a73d9bb7546d175c1fcf2cf3bc9a0dd3e1bd6caa"
+[sources.rtk.notices]
+"LICENSE" = "33f694a31d9f9df3e292a9413a3cdb0113fa72698e2c719f657ff6b53165dcc4"
+"engine/LICENSE" = "4e3d24d5ae066274a03b82b400b31ad057628c40911cd08aa5a19ff31787dc98"
+"proxy/LICENSE" = "b77ec08c3c0d11672f7d10c3d9cdb032bae4f1dae06b24ed674a486804be40ef"

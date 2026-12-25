@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Run after ./install.sh sources. No agent settings or user skills are installed.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export PYTHONDONTWRITEBYTECODE=1
+
+./install.sh check
+python3 tests/check_manifest.py
+python3 tests/release.py
+cargo fmt --all -- --check
+cargo clippy --locked --all-targets --all-features -- -D warnings
+RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --document-private-items
+cargo test --locked
+cargo build --locked
+export RYVZ_BIN="${CARGO_TARGET_DIR:-$PWD/target}/debug/ryvz"
+export PATH="${RYVZ_BIN%/*}:$PATH"
+python3 tests/e2e.py
+python3 tests/terminal.py
+python3 tests/installer.py
+python3 tests/publisher.py
+node tests/pi.mjs
+node tests/opencode.mjs
+if [[ "${RYVZ_TEST_NPX:-0}" == 1 ]]; then
+    python3 tests/npx.py
+fi

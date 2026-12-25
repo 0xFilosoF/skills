@@ -1,0 +1,13 @@
+schema = 2
+
+[project]
+source = "builtin"
+agents = ["codex"]
+bundles = ["review", "onboarding"]
+
+# Both bundles need code-review. The project keeps one copy.
+[bundles.review]
+skills = ["code-review", "grilling"]
+
+[bundles.onboarding]
+skills = ["code-review", "context-terms"]

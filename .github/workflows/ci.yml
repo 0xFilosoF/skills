@@ -1,0 +1,75 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Rust / ${{ matrix.os }} / ${{ matrix.rust }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+        rust: [stable]
+        include:
+          - os: ubuntu-24.04
+            rust: 1.94.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: git -c core.autocrlf=false submodule update --init --depth 1 --jobs 4 --checkout
+      - run: rustup toolchain install ${{ matrix.rust }} --profile minimal
+      - run: cargo +${{ matrix.rust }} test --locked
+      - run: cargo +${{ matrix.rust }} run --locked -- --version
+
+  verify:
+    name: Skills, CLI and adapters
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: ./install.sh sources
+      - run: shellcheck install.sh scripts/*.sh
+      - run: scripts/verify.sh
+      - name: Verify native discovery using a local Git mirror
+        env:
+          DISABLE_TELEMETRY: '1'
+          npm_config_ignore_scripts: 'true'
+        run: |
+          npx --yes skills@1.12.2 --version
+          python3 tests/npx.py
+
+  safety:
+    name: Dependencies, licenses and secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cargo +stable install --locked cargo-audit cargo-deny
+      - run: cargo deny check
+      - run: cargo audit
+      - run: go install github.com/zricethezav/gitleaks/v8@v8.30.0
+      - run: '"$(go env GOPATH)/bin/gitleaks" dir --redact .'
+
+  release:
+    name: GitHub release from changelog
+    needs: [test, verify, safety]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml

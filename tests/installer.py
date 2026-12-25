@@ -1,0 +1,103 @@
+"""Exercise user-level installs with all client and user directories isolated."""
+
+import json
+import os
+import subprocess as sp
+import tempfile
+from pathlib import Path
+
+src = Path(__file__).resolve().parents[1]
+with tempfile.TemporaryDirectory() as d:
+    home = Path(d)
+    prefix = home / "prefix"
+    env = dict(
+        os.environ,
+        HOME=d,
+        XDG_CONFIG_HOME=str(home / ".config"),
+        RYVZ_USER_SKILLS=str(home / ".agents/skills"),
+        RYVZ_PREFIX=str(prefix),
+        CODEX_HOME=str(home / ".codex"),
+        CLAUDE_CONFIG_DIR=str(home / ".claude"),
+        PI_CODING_AGENT_DIR=str(home / ".pi/agent"),
+        PATH=str(
+            Path(os.environ.get("RYVZ_BIN", src / "target/debug/ryvz")).resolve().parent
+        )
+        + os.pathsep
+        + os.environ["PATH"],
+    )
+
+    def run(*cmd, ok=True):
+        p = sp.run(
+            ["bash", "install.sh", *cmd],
+            cwd=src,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=60,
+        )
+        assert (p.returncode == 0) == ok, (cmd, p.stdout, p.stderr)
+
+    run("skill", "code-review")
+    check = home / ".agents/skills/code-review"
+    assert (check / "LICENSE").read_bytes() == (
+        src / "upstreams/matt/LICENSE"
+    ).read_bytes()
+    assert (check / "SKILL.md").read_bytes() == (
+        src / "upstreams/matt/skills/engineering/code-review/SKILL.md"
+    ).read_bytes()
+    run("skill", "code-review")
+    (check / "notes.md").write_text("mine")
+    run("skill", "code-review", ok=False)
+    assert (check / "notes.md").read_text() == "mine"
+    run("last30days")
+    assert (prefix / "bin/last30days").is_file()
+    assert not (home / ".agents/skills/last30days/assets").exists()
+    assert (home / ".agents/skills/last30days/scripts/last30days.py").is_file()
+    for agent, path in [
+        ("codex", home / ".codex/hooks.json"),
+        ("claude-code", home / ".claude/settings.json"),
+    ]:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        other = {"hooks": [{"command": "rtk hook", "type": "command"}]}
+        path.write_text(
+            json.dumps(
+                {
+                    "theme": "dark",
+                    "hooks": {"PreToolUse": [other], "UserPromptSubmit": [other]},
+                }
+            )
+        )
+        run("hooks", agent)
+        prior = path.read_bytes()
+        run("hooks", agent)
+        assert prior == path.read_bytes()
+        obj = json.loads(prior)
+        assert obj["theme"] == "dark" and obj["hooks"]["PreToolUse"] == [other]
+        assert (
+            len(obj["hooks"]["UserPromptSubmit"]) == 2
+            and obj["hooks"]["UserPromptSubmit"][0] == other
+        )
+        assert len(list(path.parent.glob("*.ryvz-backup-*"))) == 1
+    for agent, path in [
+        ("opencode", home / ".config/opencode/plugins/ryvz-on-demand/index.ts"),
+        ("pi", home / ".pi/agent/extensions/ryvz.ts"),
+    ]:
+        run("hooks", agent)
+        run("hooks", agent)
+        assert path.read_bytes() == (src / f"hooks/{agent}.ts").read_bytes()
+        path.write_text("customized")
+        run("hooks", agent, ok=False)
+        assert path.read_text() == "customized"
+    print("Personal install, licenses, refusal on edits and four hook adapters passed.")
+
+    # Test the hand-off only. No real client process or user profile is used.
+    (prefix / "bin").mkdir(parents=True, exist_ok=True)
+    agy = prefix / "bin/agy"
+    agy.write_text(
+        '#!/bin/sh\ntest "$1" = plugin && test "$2" = install && test -f "$3/plugin.json" && test -f "$3/hooks.json"\n'
+    )
+    agy.chmod(0o755)
+    run("hooks", "antigravity")
+    run("rtk-hooks", "opencode", "--apply", ok=False)
+    print("Antigravity command handoff and RTK dual-client guard passed")

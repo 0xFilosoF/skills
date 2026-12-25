@@ -1,0 +1,11 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {"type": "command", "command": "ryvz hook codex", "timeout": 5}
+        ]
+      }
+    ]
+  }
+}

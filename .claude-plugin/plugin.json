@@ -1,0 +1,20 @@
+{
+  "name": "ryvz",
+  "description": "Curated project skills and personal procedures",
+  "skills": [
+    "./skills/core/context-terms",
+    "./skills/core/ryvz",
+    "./upstreams/caveman/skills/caveman",
+    "./upstreams/last30days/skills/last30days",
+    "./upstreams/matt/skills/engineering/code-review",
+    "./upstreams/matt/skills/productivity/grill-me",
+    "./upstreams/matt/skills/productivity/grilling",
+    "./upstreams/pm/pm-go-to-market/skills/gtm-strategy",
+    "./upstreams/pm/pm-market-research/skills/competitor-analysis",
+    "./upstreams/pm/pm-market-research/skills/market-sizing",
+    "./upstreams/pm/pm-product-discovery/skills/interview-script",
+    "./upstreams/pm/pm-product-discovery/skills/prioritize-assumptions",
+    "./upstreams/pm/pm-product-discovery/skills/summarize-interview",
+    "./upstreams/ponytail/skills/ponytail"
+  ]
+}

@@ -1,0 +1,70 @@
+schema = 2
+
+# Run `ryvz bundles` to list groups or `ryvz init --bundles review` to select one.
+[bundles.review]
+skills = ["code-review", "grilling"]
+
+[bundles.onboarding]
+skills = ["code-review", "context-terms"]
+
+# The model chooses by meaning. Describe the outcome and when each role applies.
+[roles.engineering]
+description = "Review code and question design decisions."
+bundles = ["review"]
+skills = ["grill-me"]
+
+[roles.product]
+description = "Plan interviews, prioritize assumptions and plan a launch."
+skills = ["interview-script", "summarize-interview", "prioritize-assumptions", "gtm-strategy"]
+
+[roles.research]
+description = "Compare competitors, markets and recent trends on request."
+skills = ["competitor-analysis", "market-sizing", "last30days"]
+
+[roles.context]
+description = "Check agreed terms and rules in an openctx workspace."
+skills = ["context-terms"]
+
+[roles.minimal-changes]
+description = "Minimize code changes only when explicitly requested."
+skills = ["ponytail"]
+
+[roles.terse]
+description = "Use terse replies only when explicitly requested."
+skills = ["caveman"]
+
+[requires]
+grill-me = ["grilling"]
+
+# Agent IDs and their discovery directories. All installs share .agents/skills/.
+[agents]
+pi = ".agents"
+codex = ".agents"
+claude-code = ".claude"
+opencode = ".agents"
+antigravity = ".agents"
+cursor = ".agents"
+gemini-cli = ".agents"
+github-copilot = ".agents"
+
+# Skill IDs map to a category and, for imports, a submodule and package directory.
+[skills]
+# core
+context-terms = { category = "core" }
+ryvz = { category = "core" }
+
+# engineering
+caveman = { category = "engineering", source = "caveman", path = "skills/caveman" }
+code-review = { category = "engineering", source = "matt", path = "skills/engineering/code-review" }
+grill-me = { category = "engineering", source = "matt", path = "skills/productivity/grill-me" }
+grilling = { category = "engineering", source = "matt", path = "skills/productivity/grilling" }
+ponytail = { category = "engineering", source = "ponytail", path = "skills/ponytail" }
+
+# product
+competitor-analysis = { category = "product", source = "pm", path = "pm-market-research/skills/competitor-analysis" }
+gtm-strategy = { category = "product", source = "pm", path = "pm-go-to-market/skills/gtm-strategy" }
+interview-script = { category = "product", source = "pm", path = "pm-product-discovery/skills/interview-script" }
+last30days = { category = "product", source = "last30days", path = "skills/last30days" }
+market-sizing = { category = "product", source = "pm", path = "pm-market-research/skills/market-sizing" }
+prioritize-assumptions = { category = "product", source = "pm", path = "pm-product-discovery/skills/prioritize-assumptions" }
+summarize-interview = { category = "product", source = "pm", path = "pm-product-discovery/skills/summarize-interview" }

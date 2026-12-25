@@ -1,0 +1,211 @@
+//! Command line contract. Only `init` can start a terminal dialog.
+
+use {
+    crate::config::valid,
+    clap::{Args, Parser, Subcommand},
+};
+
+const CLIENTS: [&str; 5] = ["codex", "claude-code", "opencode", "pi", "antigravity"];
+
+#[derive(Parser)]
+#[command(
+    version,
+    about,
+    after_help = "Start in a project with `ryvz init`. Preview a bundle with `ryvz plan --bundles review`."
+)]
+pub(crate) struct Cli {
+    #[command(subcommand)]
+    pub action: Option<Action>,
+}
+
+#[derive(Subcommand)]
+pub(crate) enum Action {
+    /// Set up a new project. With no selection flags, open a terminal menu.
+    #[command(
+        after_help = "Examples\n  ryvz init\n  ryvz init --bundles review\n  ryvz init --roles engineering,product --agents codex,pi\n  ryvz init --minimal --openctx"
+    )]
+    Init(Selection),
+    /// Preview a new project without writing files.
+    Plan(Selection),
+    /// List roles, bundles, skills and supported agents.
+    List {
+        /// Use builtin, ./path, owner/repo or owner/repo@COMMIT.
+        #[arg(long, default_value = "builtin")]
+        from: String,
+    },
+    /// Show skill IDs grouped by category as JSON.
+    Categories,
+    /// Preview manifest edits or compare with a previous project commit.
+    Preview(Previous),
+    /// Apply reviewed changes and update the project lock.
+    Lock,
+    /// Restore the locked selection without updating the lock.
+    Sync(Previous),
+    /// Restore skills and check the existing openctx workspace when enabled.
+    Onboard,
+    /// Check the lock and skill contents without modifying the project.
+    Doctor,
+    /// Show the source and owners of a locked skill.
+    Why { id: String },
+    /// List named groups of skills in this project or the built-in source.
+    Bundles,
+    /// Inspect a bundle and its skills, including dependencies.
+    Bundle { id: String },
+    /// List available project and personal roles.
+    Roles,
+    /// Inspect one role or manage checkout-specific personal roles.
+    #[command(subcommand_negates_reqs = true, args_conflicts_with_subcommands = true)]
+    Role {
+        #[arg(required = true)]
+        name: Option<String>,
+        #[command(subcommand)]
+        edit: Option<RoleEdit>,
+    },
+    /// Read a verified skill or one of its Markdown files.
+    Read {
+        id: String,
+        #[arg(default_value = "SKILL.md")]
+        file: String,
+    },
+    /// Show optional openctx and RTK installation instructions and PATH status.
+    Tools,
+    /// Query an existing workspace with openctx on PATH. See `ryvz tools`.
+    Context {
+        #[command(subcommand)]
+        command: Option<Context>,
+    },
+    /// Respond to a host event on stdin with roles and selected bundles.
+    Hook {
+        #[arg(value_parser = CLIENTS)]
+        client: String,
+    },
+    /// Print a hook template for review.
+    #[command(subcommand)]
+    Hooks(Hooks),
+    /// Print optional project link commands for Claude Code.
+    Adapter {
+        #[arg(value_parser = ["claude-code"])]
+        client: String,
+    },
+    #[command(hide = true)]
+    Route {
+        #[arg(long)]
+        role: String,
+    },
+}
+
+#[derive(Args, Default)]
+pub(crate) struct Selection {
+    /// Use builtin, ./path, owner/repo or owner/repo@COMMIT.
+    #[arg(long, default_value = "builtin")]
+    pub from: String,
+    /// Choose roles by ID, separated by commas.
+    #[arg(long, value_delimiter = ',', value_parser = id)]
+    pub roles: Vec<String>,
+    /// Select named skill groups, with or without roles. See `ryvz bundles`.
+    #[arg(long, value_delimiter = ',', value_parser = id)]
+    pub bundles: Vec<String>,
+    /// Include individual skills, separated by commas.
+    #[arg(long, value_delimiter = ',', value_parser = id)]
+    pub skills: Vec<String>,
+    /// Record agent IDs, separated by commas. Defaults to codex.
+    #[arg(long, value_delimiter = ',', value_parser = id)]
+    pub agents: Vec<String>,
+    /// Check an existing workspace on onboarding. Requires openctx on PATH.
+    #[arg(long)]
+    pub openctx: bool,
+    /// Install only the entry skill. Other skills stay in the binary (all roles by default).
+    #[arg(long)]
+    pub minimal: bool,
+}
+
+#[derive(Args)]
+pub(crate) struct Previous {
+    /// Use the full previous project commit ID to identify retired skills.
+    #[arg(long, value_name = "COMMIT")]
+    pub previous: Option<String>,
+}
+
+#[derive(Subcommand)]
+pub(crate) enum RoleEdit {
+    /// Refer to team skills or existing user:ID and local:ID skills.
+    Add {
+        name: String,
+        #[arg(long)]
+        description: String,
+        #[arg(long, value_delimiter = ',', value_parser = personal_id)]
+        skills: Vec<String>,
+        #[arg(long, value_delimiter = ',', value_parser = id)]
+        bundles: Vec<String>,
+    },
+    /// Remove a personal role without deleting skills.
+    Remove { name: String },
+}
+
+#[derive(Subcommand)]
+pub(crate) enum Hooks {
+    /// Write a template to stdout without changing client settings.
+    Print {
+        #[arg(value_parser = CLIENTS)]
+        client: String,
+    },
+}
+
+#[derive(Subcommand)]
+pub(crate) enum Context {
+    /// Check the workspace in strict mode.
+    Check,
+    /// Search for a term with explanations.
+    Search { term: String },
+    /// Read one record by its qualified ID.
+    Get { id: String },
+}
+
+fn id(value: &str) -> Result<String, String> {
+    let value = value.trim();
+    if valid(value) {
+        Ok(value.to_string())
+    } else {
+        Err(format!("invalid ID {value:?}"))
+    }
+}
+
+fn personal_id(value: &str) -> Result<String, String> {
+    let value = value.trim();
+    match value.split_once(':') {
+        Some(("user" | "local", key)) if valid(key) => Ok(value.to_string()),
+        _ => id(value),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use {super::*, clap::CommandFactory};
+
+    #[test]
+    fn command_contract() {
+        Cli::command().debug_assert();
+        for args in [
+            vec!["ryvz", "role", "engineering"],
+            vec!["ryvz", "role", "remove", "mine"],
+            vec![
+                "ryvz",
+                "init",
+                "--agents",
+                "codex, pi",
+                "--roles",
+                "product",
+            ],
+        ] {
+            assert!(Cli::try_parse_from(&args).is_ok(), "{args:?}");
+        }
+        for args in [
+            vec!["ryvz", "role"],
+            vec!["ryvz", "init", "--skills", "user:private"],
+            vec!["ryvz", "plan", "--roles", "engineering,"],
+            vec!["ryvz", "list", "--minimal"],
+        ] {
+            assert!(Cli::try_parse_from(&args).is_err(), "{args:?}");
+        }
+    }
+}

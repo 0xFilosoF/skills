@@ -1,0 +1,15 @@
+/.github/ @0xFilosoF
+/.gitmodules @0xFilosoF
+/Cargo.toml @0xFilosoF
+/Cargo.lock @0xFilosoF
+/CHANGELOG.md @0xFilosoF
+/upstreams/ @0xFilosoF
+/ryvz.toml @0xFilosoF
+/ryvz.lock @0xFilosoF
+/skills/core/ @0xFilosoF
+/build.rs @0xFilosoF
+/install.sh @0xFilosoF
+/scripts/ @0xFilosoF
+/hooks/ @0xFilosoF
+/src/ @0xFilosoF
+/THIRD_PARTY.md @0xFilosoF

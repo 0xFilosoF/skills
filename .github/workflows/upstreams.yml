@@ -1,0 +1,56 @@
+name: Propose pinned upstream updates
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ryvz-upstream-proposal
+  cancel-in-progress: false
+jobs:
+  propose:
+    if: github.ref_name == github.event.repository.default_branch
+    permissions:
+      contents: write
+      pull-requests: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check upstream HEADs and stage exact Git revisions
+        id: pins
+        run: |
+          ./install.sh sources
+          ./install.sh update all
+          if git diff --cached --quiet; then exit 0; fi
+          ./install.sh check all
+          python3 tests/check_manifest.py
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+      - name: Check package resolution without running upstream helpers
+        if: steps.pins.outputs.changed == 'true'
+        run: |
+          cargo test --locked
+          cargo build --locked
+          python3 tests/e2e.py
+          python3 tests/terminal.py
+      - name: Propose a reviewable update
+        if: steps.pins.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          branch="ryvz/upstreams-$(sha256sum ryvz.lock | cut -c1-16)"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$branch" --silent 2>/dev/null; then
+            echo "Already proposed $branch"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: refresh pinned skills and tools"
+          gh auth setup-git
+          git push origin "HEAD:refs/heads/$branch"
+          gh pr create --draft --head "$branch" --base "$BASE" \
+            --title "Review upstream skills and tools" \
+            --body "Review the changed gitlinks, upstream diffs, notices and helper scripts before merging. Rebuild ryvz after merge. Consumer locks and installed CLIs are unchanged."

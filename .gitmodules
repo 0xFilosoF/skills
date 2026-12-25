@@ -1,0 +1,20 @@
+[submodule "caveman"]
+	path = upstreams/caveman
+	url = https://github.com/JuliusBrussee/caveman.git
+	shallow = true
+[submodule "matt"]
+	path = upstreams/matt
+	url = https://github.com/mattpocock/skills.git
+	shallow = true
+[submodule "pm"]
+	path = upstreams/pm
+	url = https://github.com/phuryn/pm-skills.git
+	shallow = true
+[submodule "ponytail"]
+	path = upstreams/ponytail
+	url = https://github.com/DietrichGebert/ponytail.git
+	shallow = true
+[submodule "last30days"]
+	path = upstreams/last30days
+	url = https://github.com/mvanhorn/last30days-skill.git
+	shallow = true
