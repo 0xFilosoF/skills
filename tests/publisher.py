@@ -59,6 +59,7 @@ with tempfile.TemporaryDirectory() as directory:
     git(project, "config", "--global", "user.email", "fixture@example.invalid")
     git(project, "init", "-q")
     shutil.copy(root / "install.sh", project)
+    shutil.copy(root / "Cargo.toml", project)
     shutil.copytree(
         root / "scripts",
         project / "scripts",
@@ -295,3 +296,28 @@ echo "$name ${9:-default}" >> "$RYVZ_PREFIX/built"
     print(
         "Tool isolation, staged updates, license refusal, cleanup and ZIP restore passed."
     )
+
+    # Resolve a local -> imported -> local chain from an extracted archive.
+    # Selecting a skill as a prerequisite must never install its CLI launcher.
+    manifest = archive / "ryvz.toml"
+    wrapper = archive / "skills/engineering/wrapper"
+    wrapper.mkdir()
+    (wrapper / "SKILL.md").write_text("Wrapper")
+    skills = lab / "resolved"
+    env["RYVZ_USER_SKILLS"] = str(skills)
+    env["RYVZ_PREFIX"] = str(lab / "resolved-prefix")
+    base = manifest.read_text() + '\nwrapper = {category = "engineering"}\n[requires]\n'
+    for rule in [
+        'wrapper = "example"',
+        'wrapper = ["missing"]',
+        'missing = ["wrapper"]',
+        'wrapper = ["example"]\nexample = ["wrapper"]',
+    ]:
+        manifest.write_text(base + rule)
+        run(archive, "bash", "install.sh", "skill", "wrapper", ok=False)
+        assert not skills.exists() and not Path(env["RYVZ_PREFIX"]).exists()
+    manifest.write_text(base + 'wrapper = ["example"]\nexample = ["last30days"]\n')
+    run(archive, "bash", "install.sh", "skill", "wrapper")
+    assert {p.name for p in skills.iterdir()} == {"wrapper", "example", "last30days"}
+    assert not (Path(env["RYVZ_PREFIX"]) / "bin").exists()
+    print("Transitive skill dependencies and invalid dependency checks passed.")

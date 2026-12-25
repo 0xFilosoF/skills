@@ -1,7 +1,7 @@
 //! Trusted Git invocation and package file selection, shared by builds and source reads.
 
 use {
-    crate::config::Pin,
+    crate::config::{Pin, Skill},
     anyhow::{Context, Result, bail},
     sha2::{Digest, Sha256},
     std::{
@@ -74,6 +74,8 @@ pub(crate) fn files(
     pin: &Pin,
     sub: &str,
     id: &str,
+    publisher: &Path,
+    skill: &Skill,
 ) -> Result<BTreeMap<String, PathBuf>> {
     if !root.join(".git").exists() || git(root, &["rev-parse", "HEAD"])?.trim() != pin.revision {
         bail!("incorrect upstream checkout for {id}. Run ./install.sh sources");
@@ -108,6 +110,16 @@ pub(crate) fn files(
     }
     if !paths.contains_key("SKILL.md") {
         bail!("no SKILL.md for {id}");
+    }
+    // Replace only declared, tracked Markdown. Never follow native discovery links.
+    for name in skill.overrides() {
+        let file = paths
+            .get_mut(name)
+            .with_context(|| format!("unknown override {id}/{name}"))?;
+        *file = checked_file(
+            publisher,
+            &format!("skills/{}/{id}/{name}", skill.category()),
+        )?;
     }
     for (rel, expected) in &pin.notices {
         let path = checked_file(root, rel)?;

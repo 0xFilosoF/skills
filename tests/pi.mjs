@@ -12,6 +12,6 @@ let handle
 register({on(name,callback){ assert.equal(name,"before_agent_start"); handle=callback }})
 const output=await handle({systemPrompt:"Original",get prompt(){throw Error("read prompt")}}, {cwd:root})
 assert.ok(output.systemPrompt.startsWith("Original"))
-assert.match(output.systemPrompt,/engineering\tReview code/)
+assert.match(output.systemPrompt,/engineering\t[^\n]+Bundles: review/)
 assert.equal(await handle(output,{cwd:root}),undefined)
 console.log("Pi event simulation passed")

@@ -105,12 +105,13 @@ with tempfile.TemporaryDirectory() as tmp:
 
     text = dialog(project, steps(approve))
     assert "Review installation" in text and "code-review" in text and "[x]" in text
-    assert "Bundle · review" in text and "Bundle · onboarding" in text
+    assert "Bundle · delivery" in text and "Bundle · discovery" in text
     assert "ryvz bundles" in text
     assert {p.name for p in project.iterdir()} == {"ryvz.toml", "ryvz.lock", ".agents"}
     assert {p.name for p in (project / ".agents/skills").iterdir()} == {
         "ryvz",
         "code-review",
+        "evidence-driven-engineering",
         "grill-me",
         "grilling",
     }
@@ -122,7 +123,7 @@ with tempfile.TemporaryDirectory() as tmp:
     text = dialog(
         narrow,
         [
-            ("Roles", b"\x1b[B\x1b[B \r"),
+            ("Roles", b"jjjj \r"),
             ("Agents", b"\x1b[A \r"),
             ("Options and extra bundles", b" \x1b[B \r"),
             ("Create project files?", b"y"),
@@ -150,18 +151,18 @@ with tempfile.TemporaryDirectory() as tmp:
         [
             ("Roles", b" \r"),  # Clear engineering.
             ("Agents", b"\r"),
-            ("Options and extra bundles", b"jj j \r"),
-            ("Individual skills", b" \r"),  # Caveman plus the onboarding bundle.
+            ("Options and extra bundles", b"jj jjjj \r"),
+            ("Individual skills", b" \r"),  # First skill plus the onboarding bundle.
             ("Create project files?", b"y"),
         ],
     )
     selected = tomllib.loads((additional / "ryvz.toml").read_text())
-    assert selected["project"]["skills"] == ["caveman"]
+    assert selected["project"]["skills"] == ["ab-testing"]
     assert selected["project"]["bundles"] == ["onboarding"]
     assert selected["roles"] == {}
     assert {p.name for p in (additional / ".agents/skills").iterdir()} == {
         "ryvz",
-        "caveman",
+        "ab-testing",
         "context-terms",
         "code-review",
     }

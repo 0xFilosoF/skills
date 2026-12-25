@@ -1,7 +1,7 @@
 """Test npx discovery and Git transfer scope on a disposable loopback mirror.
 
-Requires Git daemon and a cached skills@1.12.2. The mirror keeps only the
-SKILL.md files and the code-review package, preserving the publisher layout.
+Requires Git daemon and a cached skills@1.12.2. The mirror keeps the local
+packages and upstream SKILL.md files, including names with local adaptations.
 """
 
 import json
@@ -80,16 +80,22 @@ with tempfile.TemporaryDirectory() as tmp:
         dest = mirrors / (sources[key]["repository"] + ".git")
         dest.mkdir(parents=True)
         git(dest, "init", "-q")
+        for notice in sources[key]["notices"]:
+            shutil.copy(root / "upstreams" / key / notice, dest / notice)
         for name, row in packages.items():
             if row.get("source") != key:
                 continue
             src = root / "upstreams" / key / row["path"]
             pkg = dest / row["path"]
-            if name == "code-review":
-                shutil.copytree(src, pkg)
+            if row.get("overrides") or key == "superpowers":
+                shutil.copytree(src, pkg, ignore=shutil.ignore_patterns("evals"))
             else:
                 pkg.mkdir(parents=True)
                 shutil.copy(src / "SKILL.md", pkg / "SKILL.md")
+        # Native discovery must pick the local versions even when both exist.
+        if key == "matt":
+            for path in ["skills/engineering/code-review", "skills/productivity/grilling"]:
+                shutil.copytree(root / "upstreams/matt" / path, dest / path)
         git(dest, "add", ".")
         git(dest, "commit", "-qm", "Snapshot for discovery test")
         git(
@@ -139,6 +145,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     break
                 except OSError:
                     time.sleep(0.05)
+            selected = ["code-review", "pricing", "writing-clearly-and-concisely", "evidence-driven-engineering", "subagent-driven-development"]
             cmd = [
                 "npx",
                 "--offline",
@@ -147,7 +154,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 "add",
                 slug,
                 "--skill",
-                "code-review",
+                *selected,
                 "--agent",
                 "codex",
                 "--copy",
@@ -190,22 +197,24 @@ with tempfile.TemporaryDirectory() as tmp:
     assert clones and all(p.is_relative_to(scratch) and not p.exists() for p in clones)
     assert {p.name for p in consumer.iterdir()} == {".agents", "skills-lock.json"}
     installed = consumer / ".agents/skills"
-    assert [p.name for p in installed.iterdir()] == ["code-review"]
+    assert {p.name for p in installed.iterdir()} == set(selected)
 
     def contents(pkg):
         return {
-            f.relative_to(pkg): f.read_bytes() for f in pkg.rglob("*") if f.is_file()
+            f.relative_to(pkg): f.read_bytes()
+            for directory, _, names in os.walk(pkg, followlinks=True)
+            for f in (Path(directory) / name for name in names)
         }
 
-    assert contents(installed / "code-review") == contents(
-        root / "upstreams/matt/skills/engineering/code-review"
-    )
+    for name in selected:
+        expected = root / "skills" / packages[name]["category"] / name
+        assert contents(installed / name) == contents(expected), name
     lock = json.loads((consumer / "skills-lock.json").read_text())
     assert (
-        set(lock["skills"]) == {"code-review"}
-        and lock["skills"]["code-review"]["source"] == slug
+        set(lock["skills"]) == set(selected)
+        and all(lock["skills"][name]["source"] == slug for name in selected)
     )
     print(
-        f"npx found {len(packages)} skills, fetched the publisher and {len(keys)} skill repositories, installed code-review only and removed the temporary clone."
+        f"npx found {len(packages)} skills, fetched {len(keys)} sources and copied {len(selected)} standalone packages."
     )
     print("Git requests:", ", ".join(sorted(transfers)))

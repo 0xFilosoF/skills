@@ -18,7 +18,9 @@ from sources import (
     external,
     git,
     load_skills,
+    overrides,
     require,
+    required_skills,
     restore,
     root,
     skill_sources,
@@ -104,11 +106,16 @@ def stage_skill(name, category, stage):
     pin = sources[key]
     repo = root(key)
     names = git("ls-tree", "-rz", "--name-only", "HEAD", "--", sub, cwd=repo).split("\0")
+    pending = overrides.get(name, set()).copy()
     for n in filter(None, names):
         rel = Path(n).relative_to(sub)
         if rel.parts[0] == "evals" or (name == "last30days" and rel.parts[0] == "assets"):
             continue
         origin = repo / n
+        if rel.as_posix() in pending:
+            origin = ROOT / "skills" / category / name / rel
+            safe(origin)
+            pending.remove(rel.as_posix())
         require(
             origin.is_file() and not origin.is_symlink(),
             f"invalid file {origin}",
@@ -116,6 +123,7 @@ def stage_skill(name, category, stage):
         target = stage / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(origin, target)
+    require(not pending, f"unknown Markdown override in {name}")
     for n in pin["notices"]:
         target = stage / n
         if target.exists():
@@ -210,7 +218,8 @@ def install_skills(selected, *, launcher=False, binaries=()):
     packages = {name: group for group, ids in categories.items() for name in ids}
     if selected is not None:
         require(selected in packages, "unknown skill ID")
-        packages = {selected: packages[selected]}
+        needed = required_skills(selected)
+        packages = {name: group for name, group in packages.items() if name in needed}
 
     exe = prefix / "bin/last30days"
     if launcher:

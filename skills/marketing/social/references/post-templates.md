@@ -1,0 +1,1 @@
+../../../../upstreams/marketing/skills/social/references/post-templates.md

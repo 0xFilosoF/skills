@@ -17,7 +17,7 @@ const system=[]
 const event = { system, get messages(){throw Error("adapter read the transcript")} }
 await handle(event)
 assert.equal(system.length,1)
-assert.match(system[0].text,/engineering\tReview code/)
+assert.match(system[0].text,/engineering\t[^\n]+Bundles: review/)
 assert.match(system[0].text,/ryvz role <id>/)
 assert.doesNotMatch(system[0].text,/read code-review/)
 await handle(event)

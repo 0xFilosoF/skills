@@ -2,43 +2,35 @@
 
 ## [Unreleased]
 
-The first release targets `ryvz 0.1.0` and requires Rust 1.94 or newer.
+## [0.1.0] - 2026-12-26
 
-### Added
+This first release includes 49 skills across five categories. Install individual
+skills with `npx skills add 0xFilosoF/skills`. The experimental `ryvz` CLI
+requires Rust 1.94 or newer to build.
 
-- `./install.sh all` installs every skill, builds `ryvz`, `openctx` and full
-  `rtk` with locked dependencies, and adds the `last30days` launcher.
-- `ryvz init` offers a terminal menu with roles, agents, optional bundles and
-  skills, a file summary and explicit confirmation. `ryvz plan` previews the
-  same selection in scripts.
-- A shared project skill tree, locked restoration, per-checkout personal roles,
-  an optional openctx check and opt-in agent adapters.
-- `ryvz bundles` lists groups and `ryvz bundle review` shows their skills and
-  roles. Host hints include bundles selected without roles.
-- `ryvz tools` checks PATH and explains how to set up openctx and RTK.
-- [Runnable examples](examples/README.md) for pull requests, shared bundles,
-  team onboarding and a dashboard metric in a local openctx workspace.
-- Checks for submodule revisions, notice fingerprints, generated skill indexes,
-  terminal behavior and a source archive built outside a Git working tree.
+### Skills
 
-### Changed
+- Explore 23 Product and 13 Marketing skills. Use `discovery` to prepare
+  customer interviews or `market-research` to compare competitors, estimate
+  market size and research recent discussions with `last30days`.
+- Use `writing-clearly-and-concisely` alone or in the `publishing` bundle
+  to draft articles, edit announcements and simplify documentation.
+- Use `evidence-driven-engineering` to trace a request from discovery to
+  verification. Five Superpowers workflows cover worktrees, parallel tasks,
+  delegated implementation, verification and branch completion.
+- Look up agreed definitions and decisions in openctx or the existing project
+  knowledge base. Code reviews and design interviews work without setting up
+  a glossary. Product and Marketing reuse the same records.
 
-- The CLI, project files and environment variables use the `ryvz` name.
-  Existing project files and user settings require an explicit migration.
-- The initial release includes 14 skills in core, engineering and product,
-  six roles and two bundles. Five Git submodules supply the external packages.
-- Third-party attribution lives in [THIRD_PARTY.md](THIRD_PARTY.md). Installed
-  skills retain their package and upstream notices.
-- Publisher and project manifests now have separate readers. The build and CLI
-  use the same publisher validation and preserve the project lock format.
+### CLI and installation
 
-### Fixed
-
-- Git checkouts use LF for upstream text on Windows. The native installation
-  test accepts colored skill counts from GitHub Actions.
-- A changed destination or project file stops an apply before it overwrites
-  concurrent edits. Failed writes attempt to restore the prior state.
-- Repository notice digests are validated during builds and source resolution.
-  Git publishers are fetched independently of the application's object format.
-- A downstream command closing stdout early no longer causes a panic or
-  interrupts a requested sync.
+- Preview a selection with `ryvz plan` or use the interactive `ryvz init`
+  menu to choose from eight roles, six bundles and eight agent integrations.
+- Commit `ryvz.toml` and `ryvz.lock` together. Restore locked skills with
+  `ryvz onboard`, inspect ownership with `ryvz why` and verify with `ryvz doctor`.
+- Install a skill and its dependencies with `./install.sh skill ID`.
+  `./install.sh all` installs the collection, builds `ryvz`, `openctx` and
+  full `rtk`, and adds the `last30days` launcher.
+- Seven Git submodules pin the external sources. Installation verifies
+  upstream notices and checks for unmanaged files or local edits before
+  replacing skills.

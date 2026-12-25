@@ -90,6 +90,7 @@ pub(super) fn read(dir: &Path, mut table: toml::Table) -> Result<(Publisher, Pin
                     category,
                     source,
                     path,
+                    overrides: Default::default(),
                 }
             } else {
                 Skill::Local { category }

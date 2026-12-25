@@ -1,7 +1,7 @@
 # skills
 
 A collection of agent skills for code review, design discussions, product
-discovery and research. Pick the skills you need and use them in your agent.
+discovery, marketing, delivery and research. Pick the skills you need and use them in your agent.
 
 [Quick start](#quick-start) · [Available skills](#available-skills) · [Install for your user](#install-for-your-user) · [Experimental CLI](#experimental-cli) · [Contributing](CONTRIBUTING.md)
 
@@ -33,22 +33,44 @@ without Python, Rust or `ryvz`. Some skills use additional tools at runtime.
 
 ## Available skills
 
-| Category | Skills |
+| Category | Skills | Examples |
+| --- | ---: | --- |
+| [Engineering](skills/engineering/README.md) | 6 | `evidence-driven-engineering`, `code-review`, `grilling` |
+| [Product](skills/product/README.md) | 23 | `interview-script`, `pricing`, `last30days` |
+| [Marketing](skills/marketing/README.md) | 13 | `gtm-strategy`, `copywriting`, `writing-clearly-and-concisely` |
+| [Agents workflow](skills/agents-workflow/README.md) | 5 | `using-git-worktrees`, `subagent-driven-development` |
+| [Core](skills/core/README.md) | 2 | `context-terms`, `ryvz` |
+
+Try `competitor-analysis` to discover who serves a market. Use
+`competitor-profiling` when you already have company names or URLs.
+For a landing page, `copywriting` helps choose the message. For an article,
+release note or a draft that needs a clearer voice, try
+[writing-clearly-and-concisely](skills/marketing/writing-clearly-and-concisely/SKILL.md).
+
+```sh
+npx skills add 0xFilosoF/skills --skill writing-clearly-and-concisely --agent codex --copy -y
+```
+
+Engineering, Product and Marketing skills look up agreed facts in an existing
+[openctx](https://github.com/0xFilosoF/openctx) workspace when available.
+Otherwise they use the project's knowledge base. No separate glossary,
+marketing profile or tracker setup is required.
+
+The native picker installs exactly what you select. Choose these skills
+together when you need the full workflow.
+
+| Selection | Also select |
 | --- | --- |
-| [Engineering](skills/engineering/README.md) | `code-review`, `grill-me`, `grilling`, `ponytail`, `caveman` |
-| [Product](skills/product/README.md) | `interview-script`, `summarize-interview`, `prioritize-assumptions`, `gtm-strategy`, `competitor-analysis`, `market-sizing`, `last30days` |
-| [Core](skills/core/README.md) | `context-terms`, `ryvz` |
+| `grill-me` | `grilling` |
+| `subagent-driven-development` | `using-git-worktrees`, `finishing-a-development-branch` |
 
-- Install `grill-me` and `grilling` together for design interviews.
-- `context-terms` looks up definitions in an existing [openctx](https://github.com/0xFilosoF/openctx) workspace.
-- `last30days` uses Python 3.12+ for research. Review the
-  [upstream setup](https://github.com/mvanhorn/last30days-skill) before enabling providers.
-- The `ryvz` entry skill helps an agent discover project roles and bundles
-  when you use the [experimental CLI](#experimental-cli).
+Use agent delegation only where permitted. `last30days` uses Python 3.12+ for
+research. Review the [upstream setup](https://github.com/mvanhorn/last30days-skill)
+before enabling providers.
 
-Skills come from five pinned [Git submodules](.gitmodules). The
-category pages link to the exact sources. Discovery can fetch all five
-repositories even when you select a single skill.
+The collection combines local skills with imports from seven pinned
+[Git submodules](.gitmodules). Discovery can fetch all seven repositories even
+when you select a single skill. See [sources and adaptations](THIRD_PARTY.md).
 
 ## Install for your user
 
@@ -61,13 +83,15 @@ cd skills
 ./install.sh skill code-review
 ```
 
+The installer includes dependencies from `[requires]`. For example,
+`./install.sh skill grill-me` installs both `grill-me` and `grilling`.
 Skills go into `~/.agents/skills/`. Set `RYVZ_USER_SKILLS` to an absolute path
 for another destination. The installer stops on unmanaged or edited skills.
 Use one installer per destination.
 
 ### Full installation
 
-From the checkout, install **all 14 skills and all four commands** with
+From the checkout, install **all 49 skills and all four commands** with
 Python 3.12+, Rust 1.94+, Cargo and a native linker.
 
 ```sh
@@ -93,8 +117,11 @@ separate. Run `./install.sh help` for individual installs and see the
 > formats may change.
 
 A **bundle** groups skills. A **role** describes when the agent might use
-them. The `engineering` role includes the `review` bundle and `grill-me`.
-The other built-in bundle, `onboarding`, pairs `code-review` with `context-terms`.
+them. The `engineering` role includes the `review` bundle, `grill-me` and
+`evidence-driven-engineering`. Use `--roles product,marketing` for both
+collections or `--bundles publishing` for writing and editing.
+Run `ryvz bundles` to see all six groups. The CLI and the user installer resolve `[requires]`
+automatically.
 
 From this checkout, build with Rust 1.94+ and a native linker.
 
@@ -130,5 +157,7 @@ Imported skills retain their [upstream notices](THIRD_PARTY.md).
 - [ThePrimeagen](https://github.com/ThePrimeagen/skills) for showing how to turn personal programming and review habits into skills
 - [Matt Pocock](https://github.com/mattpocock/skills) for focused engineering skills and the approach to design interviews and code review
 - [PM Skills](https://github.com/phuryn/pm-skills) for organizing practical product discovery and strategy workflows
+- [Marketing Skills](https://github.com/coreyhaines31/marketingskills) by Corey Haines for practical positioning, pricing and campaign guides
+- [Superpowers](https://github.com/obra/superpowers) by Jesse Vincent for the worktree, delegation and verification workflows
 - [Mars](https://github.com/haowjy/mars-agents) for the hashing, lockfile and change detection code adapted for `ryvz`
 - [SKM](https://github.com/skills-yaml/skm) for the approach to bundles, shared skills and safe installation

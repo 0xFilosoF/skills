@@ -18,3 +18,11 @@
 	path = upstreams/last30days
 	url = https://github.com/mvanhorn/last30days-skill.git
 	shallow = true
+[submodule "superpowers"]
+	path = upstreams/superpowers
+	url = https://github.com/obra/superpowers.git
+	shallow = true
+[submodule "marketing"]
+	path = upstreams/marketing
+	url = https://github.com/coreyhaines31/marketingskills.git
+	shallow = true

@@ -12,7 +12,10 @@ import sys
 import tempfile
 import tomllib
 from contextlib import contextmanager
+from graphlib import TopologicalSorter
 from pathlib import Path
+
+from knowledge import adapt
 
 ROOT = Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
@@ -24,7 +27,9 @@ sources = pins["sources"]
 INSTALLER_REPOS = {"rtk": "rtk-ai/rtk", "openctx": "0xFilosoF/openctx"}
 tools = set(sources).intersection(INSTALLER_REPOS)
 external = {}
+overrides = {}
 categories = {}
+requires = {}
 skill_sources = []
 is_repo = Path(".git").exists()
 
@@ -106,16 +111,56 @@ def load_skills():
         "use a schema 2 publisher with [skills] and [agents]. Tools belong to install.sh",
     )
     external.clear()
+    overrides.clear()
     categories.clear()
     for name, entry in manifest["skills"].items():
         require(
-            set(entry) in ({"category"}, {"category", "source", "path"}),
+            set(entry) in (
+                {"category"},
+                {"category", "source", "path"},
+                {"category", "source", "path", "overrides"},
+            ),
             f"{name} needs a category and either both source and path or neither",
         )
         categories.setdefault(entry["category"], []).append(name)
         if "source" in entry or "path" in entry:
             external[name] = (entry["source"], entry["path"])
+        if "overrides" in entry:
+            files = entry["overrides"]
+            require(
+                isinstance(files, list)
+                and "SKILL.md" in files
+                and all(isinstance(p, str) and re.fullmatch(r"(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\.md", p) for p in files),
+                f"invalid Markdown overrides for {name}",
+            )
+            overrides[name] = set(files)
     skill_sources[:] = sorted({v[0] for v in external.values()})
+    rules = manifest.get("requires", {})
+    require(isinstance(rules, dict), "expected a [requires] table")
+    for name, deps in rules.items():
+        require(name in manifest["skills"], f"unknown skill in [requires]: {name}")
+        require(isinstance(deps, list), f"expected requires.{name} to be an array")
+        for dep in deps:
+            require(
+                isinstance(dep, str) and dep in manifest["skills"],
+                f"unknown dependency of {name}: {dep}",
+            )
+    # Reject cycles even in rules outside the current selection, as ryvz does.
+    TopologicalSorter(rules).prepare()
+    requires.clear()
+    requires.update(rules)
+
+
+def required_skills(name):
+    """Include the selected skill and every transitive prerequisite once."""
+    selected = set()
+    pending = [name]
+    while pending:
+        current = pending.pop()
+        if current not in selected:
+            selected.add(current)
+            pending.extend(requires.get(current, ()))
+    return selected
 
 
 def object_format(revision):
@@ -361,8 +406,58 @@ def restore(keys):
             list(pool.map(fetch, keys))
 
 
+def link(path, source, write):
+    target = os.path.relpath(source, path.parent)
+    if write and path.is_symlink() and os.readlink(path) != target:
+        path.unlink()
+    if write and not path.is_symlink():
+        require(not path.exists(), "refusing to replace " + str(path))
+        path.symlink_to(target, target_is_directory=source.is_dir())
+    if is_repo and os.name != "nt":
+        require(path.is_symlink() and os.readlink(path) == target, "wrong link " + str(path))
+
+
+def render_package(name, path, source, write, emit, available):
+    """Materialize changed Markdown for native clients and link unchanged resources."""
+    key, sub = external[name]
+    repo = root(key)
+    require((repo / ".git").exists(), f"missing {key}. Run ./install.sh sources {key}")
+    names = git("ls-tree", "-rz", "--name-only", "HEAD", "--", sub, cwd=repo)
+    files = set(filter(None, names.split("\0")))
+    require(all(f"{sub}/{rel}" in files for rel in overrides[name]), f"missing upstream file in {name}")
+    links = set()
+    for file in files:
+        rel = Path(file).relative_to(sub)
+        if rel.parts[0] == "evals":
+            continue
+        if rel.as_posix() in overrides[name]:
+            continue
+        # Link whole subdirectories unless they contain a local override.
+        for i in range(1, len(rel.parts) + 1):
+            part = Path(*rel.parts[:i])
+            if not any(Path(p).is_relative_to(part) for p in overrides[name]):
+                links.add(part)
+                break
+    require(not path.is_symlink(), "unsafe adapted directory " + str(path))
+    pin = sources[key]
+    upstream_url = f"https://github.com/{pin['repository']}/blob/{pin['revision']}"
+    for rel in sorted(overrides[name]):
+        src = source / rel
+        dest = path / rel
+        require(not src.is_symlink() and src.is_file(), f"invalid upstream file {src}")
+        emit(dest, adapt(name, rel, src.read_text(encoding="utf-8"), upstream_url, available))
+    for rel in sorted(links):
+        dest = path / rel
+        require(not dest.parent.is_symlink(), "unsafe link parent " + str(dest.parent))
+        link(dest, source / rel, write)
+    for notice in sources[key]["notices"]:
+        require("/" not in notice and Path(notice) not in links, "unsupported notice " + notice)
+        link(path / notice, repo / notice, write)
+
+
 def render(write):
     paths = []
+    available = {name for ids in categories.values() for name in ids}
 
     def emit(p, data):
         require(
@@ -393,36 +488,40 @@ def render(write):
                 k, sub = external[i]
                 v = sources[k]
                 real = root(k) / sub
-                target = os.path.relpath(real, parent)
-                if write and not path.is_symlink():
-                    require(not path.exists(), "refusing to replace " + str(path))
-                    path.symlink_to(target, target_is_directory=True)
-                if write and path.is_symlink() and os.readlink(path) != target:
-                    path.unlink()
-                    path.symlink_to(target, target_is_directory=True)
-                if is_repo and os.name != "nt":
-                    require(
-                        path.is_symlink() and os.readlink(path) == target,
-                        "wrong link " + str(path),
-                    )
-                link = (
+                if i in overrides:
+                    render_package(i, path, real, write, emit, available)
+                else:
+                    link(path, real, write)
+                url = (
                     f"https://github.com/{v['repository']}/tree/{v['revision']}/{sub}"
                 )
-                rows.append(
-                    f"| [{i}]({link}) | {v['repository']} @ {v['revision'][:10]} |"
-                )
-                paths.append("./" + real.as_posix())
+                origin = f"{v['repository']} @ {v['revision'][:10]}"
+                if i in overrides:
+                    rows.append(f"| [{i}](./{i}/SKILL.md) | [{origin}]({url}) · adapted |")
+                    paths.append("./" + path.as_posix())
+                else:
+                    rows.append(f"| [{i}]({url}) | {origin} |")
+                    paths.append("./" + real.as_posix())
             else:
                 require(not path.is_symlink() and (path / "SKILL.md").is_file(), i)
                 rows.append(f"| [{i}](./{i}/SKILL.md) | Maintained here |")
                 paths.append("./" + path.as_posix())
         emit(parent / "README.md", "\n".join(rows) + "\n")
+    package = tomllib.loads(Path("Cargo.toml").read_text(encoding="utf-8"))["package"]
     emit(
         Path(".claude-plugin/plugin.json"),
         json.dumps(
             {
-                "name": "ryvz",
-                "description": "Curated project skills and personal procedures",
+                "name": "0xfilosof-skills",
+                "version": package["version"],
+                "description": "Agent skills for engineering, product discovery, market research, marketing and writing.",
+                "author": {"name": "Roman Lashnev", "url": "https://github.com/0xFilosoF"},
+                "repository": package["repository"],
+                "license": package["license"],
+                "keywords": [
+                    "agent-skills", "engineering", "code-review", "product-discovery",
+                    "market-research", "marketing", "writing", "openctx",
+                ],
                 "skills": sorted(paths),
             },
             indent=2,
