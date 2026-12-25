@@ -21,7 +21,7 @@ reader needed the same notice checks as the maintenance scripts.
   Reject collisions before asking for confirmation. Decline by default.
   Recheck destinations and project files before replacing them. Stage on the
   project filesystem and install the lock last.
-- Keep the five skill sources as Git submodules in the publisher. Fetch remote
+- Keep the pinned skill sources as Git submodules in the publisher. Fetch remote
   publishers and their requested sources in separate temporary repositories.
   Match each pinned object format, validate registered notice bytes, and reject
   drift when restoring a project lock.

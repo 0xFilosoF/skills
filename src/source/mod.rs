@@ -257,7 +257,7 @@ impl Source {
                     .with_context(|| format!("missing locked source {key}"))?;
                 let base = self.dependency(dir, key, pin)?;
                 let mut tree = Tree::new();
-                for (name, path) in upstream::files(&base, pin, path, id)? {
+                for (name, path) in upstream::files(&base, pin, path, id, dir, skill)? {
                     tree.insert(name, fs::read(path)?);
                 }
                 tree

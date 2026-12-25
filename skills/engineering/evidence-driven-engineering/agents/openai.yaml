@@ -1,0 +1,4 @@
+interface:
+  display_name: "Evidence-Driven Engineering"
+  short_description: "Check the need, design the change, and verify the outcome"
+  default_prompt: "Use $evidence-driven-engineering to trace the current behavior, identify the gap, and choose the smallest change that satisfies the request."

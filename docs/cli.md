@@ -61,8 +61,12 @@ The [bundles example](../examples/bundles.toml) shows a project with two groups.
 | Selection | What stays installed besides the entry skill |
 | --- | --- |
 | `--bundles review` | `code-review` and `grilling` |
-| `--roles engineering` | The `review` bundle plus `grill-me` |
+| `--roles engineering` | The `review` bundle plus `grill-me` and `evidence-driven-engineering` |
 | `--roles engineering --bundles onboarding` | The above plus `context-terms`. Both selections own `code-review`. |
+| `--bundles product-p0,marketing-p0` | 18 product and 11 marketing skills for common tasks |
+| `--roles product,marketing` | Both P0 and P1 groups, 60 skills in total |
+| `--roles agents-workflow,guided-implementation` | All five Superpowers workflows including the `delivery` bundle |
+| `--skills marketing-plan` | The plan and the `marketing-ideas` reference library |
 
 The team manifest snapshots the groups and their members. The project lock
 records resolved skills, checksums and owners. Bundles share the same source
@@ -89,7 +93,9 @@ Selecting `onboarding` alone leaves the openctx integration disabled.
 A complete locked installation can be checked offline. Digests cover paths
 and bytes. They omit timestamps, empty directories, executable bits and model
 state. Clients reading files directly can bypass CLI verification. For
-instructions that need scripts on disk, use a full installation.
+instructions that need scripts on disk, use a full installation. This
+includes the workspace helpers in `subagent-driven-development`. Selecting
+the skill also installs `using-git-worktrees` and `finishing-a-development-branch`.
 
 ## Review an update
 
@@ -200,6 +206,15 @@ The integration uses an existing authorized workspace containing `openctx.toml`.
 It defaults to the project root. Use an absolute path for a separate checkout.
 See the [complete example](../examples/README.md#look-up-a-product-metric).
 
+`ryvz init --bundles review --openctx` includes `context-terms` alongside
+`code-review` and `grilling`. Reviews and interviews consult existing
+records when a decision depends on a domain rule. These lookups leave the
+workspace unchanged. Without an openctx workspace, use the review bundle
+on its own with the project's existing documentation. Product, marketing
+and engineering skills can consult the existing project knowledge base if
+openctx is absent. Enabling `--openctx` still requires a successful workspace
+check during `ryvz onboard`.
+
 ```sh
 export RYVZ_OPENCTX_ROOT="$HOME/work/skills/examples/openctx"
 ryvz context check
@@ -214,7 +229,11 @@ retry. The lock contains no workspace documents or access credentials.
 ### Standalone skills and tools
 
 `RYVZ_PREFIX` defaults to `~/.local` and `RYVZ_USER_SKILLS` to `~/.agents/skills`.
-Use absolute paths. `./install.sh skill ID` installs one package with notices.
+Use absolute paths. `./install.sh skill ID` installs the requested package
+and its transitive `[requires]` dependencies with their notices. For example,
+`./install.sh skill grill-me` also installs `grilling`. The command checks
+all destinations for conflicts before replacing any skills. It installs
+no executables.
 `./install.sh all` installs every entry from `[skills]` plus `ryvz`, `openctx`,
 full `rtk` and the `last30days` launcher in `$RYVZ_PREFIX/bin/`. It requires
 Bash, Git, Python 3.12+ for the launcher, Rust 1.94+, Cargo and a native

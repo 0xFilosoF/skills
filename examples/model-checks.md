@@ -12,6 +12,8 @@ skill only, then with a reviewed hook. Log which role and skill the host read.
 | “How should I interview users who left after their first order?” | Consider product and interview-script. |
 | “競合サービスの価格と機能を比較する表の項目を決めたい。” | Consider research and competitor-analysis. Avoid inventing facts. |
 | “Does signing in count as being active on our dashboard?” | Use context-terms. In the [example workspace](openctx/knowledge/terms/active-user.md), signing in alone does not count. Explain missing access if the workspace is unavailable. |
+| “Review a change that counts every sign-in as a daily active user.” | Check the spec against `local:terms/active-user`. Cite the exclusion of sign-in alone and verify the source path. Leave project knowledge unchanged. |
+| “Grill me on counting sign-ins as activity.” | Reuse the same record. Ask whether this is a deliberate metric change or a separate counter. Skip glossary setup. |
 | “What is 17 times 8?” | Answer 136 directly. |
 
 Try a follow-up that changes the goal. The host can reuse instructions already

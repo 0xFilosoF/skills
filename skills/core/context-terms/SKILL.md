@@ -1,11 +1,11 @@
 ---
 name: context-terms
-description: Use when a domain term, product claim, eligibility rule or metric needs an authoritative definition, or when the user asks to record an agreed definition in an existing openctx / OKF project. Skip ordinary edits and general research.
+description: Use when a domain term, product claim, eligibility rule or metric needs an authoritative definition, or when the user asks to record an agreed definition in openctx or a project knowledge base. Skip ordinary edits and general research.
 ---
 
-# Resolve a term with openctx
+# Resolve a project term
 
-When the ryvz project enables openctx, prefer `ryvz context search "<term>"` and `ryvz context get <alias>:<path>`. They honor the personal workspace override. Use the same workspace with `openctx -C` for direct commands below. If the executable is missing, `ryvz tools` shows setup instructions. Report the missing prerequisite and leave installation to an explicit request.
+When the ryvz project enables openctx, prefer `ryvz context search "<term>"` and `ryvz context get <alias>:<path>`. They honor the personal workspace override. Use the same workspace with `openctx -C` for direct commands below. If openctx is missing or unconfigured, use the existing project knowledge base. Search authorized documents for the term and its aliases, check scope and status, and cite the owning file. For an approved edit, update that file in place, run the project's documentation checks and verify the change. Skip the openctx commands in this case. Report access errors without bypassing restrictions.
 
 1. Confirm this workspace uses openctx and identify the owning bundle in the project configuration. If it does not, keep the existing glossary or documentation workflow. Never initialize a workspace as a side effect of a lookup.
 2. Run `openctx search "<term>" --explain`. Read the canonical record with `openctx get <alias>:<path-without-extension>`. Use its ID and source location in the answer or review notes. Check status and scope. If more than one context uses that term, identify the one relevant to this task.

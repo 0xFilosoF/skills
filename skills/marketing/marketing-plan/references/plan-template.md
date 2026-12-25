@@ -1,0 +1,1 @@
+../../../../upstreams/marketing/skills/marketing-plan/references/plan-template.md

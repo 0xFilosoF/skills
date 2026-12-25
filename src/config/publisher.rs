@@ -1,7 +1,7 @@
 //! The current `[agents]` and `[skills]` tables and the source pins they actually use.
 
 use {
-    super::{Definitions, commit_id, valid},
+    super::{Definitions, Names, commit_id, valid},
     anyhow::{Context, Result, ensure},
     serde::{Deserialize, Serialize},
     std::collections::BTreeMap,
@@ -18,6 +18,8 @@ pub(crate) enum Skill {
         category: String,
         source: String,
         path: String,
+        #[serde(default)]
+        overrides: Names,
     },
 }
 
@@ -33,6 +35,15 @@ impl Skill {
             Self::Imported { source, path, .. } => Some((source, path)),
             Self::Local { .. } => None,
         }
+    }
+
+    pub fn overrides(&self) -> impl Iterator<Item = &String> {
+        match self {
+            Self::Imported { overrides, .. } => Some(overrides),
+            Self::Local { .. } => None,
+        }
+        .into_iter()
+        .flatten()
     }
 }
 
@@ -88,6 +99,16 @@ impl Publisher {
                     valid(source) && safe_path(path),
                     "invalid source or path for {id}"
                 );
+                if skill.overrides().next().is_some() {
+                    ensure!(
+                        skill.overrides().any(|p| p == "SKILL.md")
+                            && skill.overrides().all(|p| {
+                                p.strip_suffix(".md")
+                                    .is_some_and(|stem| safe_path(stem) && !stem.contains('.'))
+                            }),
+                        "invalid Markdown overrides for {id}"
+                    );
+                }
             }
         }
         let definitions = &self.definitions;
@@ -201,6 +222,9 @@ ryvz = { category = "core" }
             "demo = { category = 'core', source = 'demo' }",
             "demo = { category = 'core', path = 'skills/demo' }",
             "demo = { category = 'core', source = 'demo', path = '../demo' }",
+            "demo = { category = 'core', source = 'demo', path = 'skills/demo', overrides = ['SKILL.md', '../x.md'] }",
+            "demo = { category = 'core', source = 'demo', path = 'skills/demo', overrides = ['other.md'] }",
+            "demo = { category = 'core', source = 'demo', path = 'skills/demo', overrides = ['SKILL.md', 'LICENSE'] }",
             "[project]",
             "[catalog.skills]",
             "[clients]",

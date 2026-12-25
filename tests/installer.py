@@ -47,13 +47,43 @@ with tempfile.TemporaryDirectory() as d:
         src / "upstreams/matt/LICENSE"
     ).read_bytes()
     assert (check / "SKILL.md").read_bytes() == (
-        src / "upstreams/matt/skills/engineering/code-review/SKILL.md"
+        src / "skills/engineering/code-review/SKILL.md"
     ).read_bytes()
     run("skill", "code-review")
     assert not (prefix / "bin").exists()
     (check / "notes.md").write_text("mine")
     run("skill", "code-review", ok=False)
     assert (check / "notes.md").read_text() == "mine"
+    # A wrapper must bring its implementation, respecting existing user files.
+    dependency = skills / "grilling"
+    dependency.mkdir()
+    assert "unmanaged" in run("skill", "grill-me", ok=False)
+    assert not (skills / "grill-me").exists()
+    dependency.rmdir()
+    run("skill", "grill-me")
+    assert {p.name for p in skills.iterdir()} == {"code-review", "grill-me", "grilling"}
+    for name in ("grill-me", "grilling"):
+        assert (skills / name / "SKILL.md").read_bytes() == (
+            src / "skills/engineering" / name / "SKILL.md"
+        ).read_bytes()
+        assert (skills / name / "LICENSE").read_bytes() == (
+            src / "upstreams/matt/LICENSE"
+        ).read_bytes()
+    assert "0 changed" in run("skill", "grill-me")
+    (dependency / "notes.md").write_text("mine")
+    assert "edited skill" in run("skill", "grill-me", ok=False)
+    assert (dependency / "notes.md").read_text() == "mine"
+    assert not (prefix / "bin").exists()
+    run("skill", "subagent-driven-development")
+    for name in ("using-git-worktrees", "finishing-a-development-branch"):
+        assert (skills / name / "SKILL.md").is_file()
+    assert os.access(skills / "subagent-driven-development/scripts/sdd-workspace", os.X_OK)
+    run("skill", "marketing-plan")
+    assert (skills / "marketing-ideas/references/ideas-by-category.md").is_file()
+    for doc in ("SKILL.md", "references/methodology.md"):
+        assert (skills / "marketing-plan" / doc).read_bytes() == (
+            src / "skills/marketing/marketing-plan" / doc
+        ).read_bytes()
     run("last30days")
     exe = prefix / "bin/last30days"
     assert os.access(exe, os.X_OK)

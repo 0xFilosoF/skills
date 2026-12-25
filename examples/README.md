@@ -25,6 +25,39 @@ The plan adds `ryvz`, `code-review` and `grilling`. The owner of `code-review`
 is `bundle:review`. In your agent, try “Review the diff against main and
 flag missing test cases.”
 
+## Research a new product
+
+Use two small groups to interview customers and compare competitors. Start
+with `competitor-analysis` if you have a market description. Use
+`competitor-profiling` for one or more known URLs.
+
+```sh
+(
+  set -e
+  cd "$(mktemp -d)"
+  ryvz plan --bundles discovery,market-research
+  ryvz init --bundles discovery,market-research
+  ryvz why competitor-profiling
+  ryvz doctor
+)
+```
+
+## Prepare a development workflow
+
+The workspace helper needs a full install. Inspect its prerequisites without
+starting a subagent or creating a worktree.
+
+```sh
+(
+  set -e
+  cd "$(mktemp -d)"
+  ryvz init --skills subagent-driven-development
+  ryvz why using-git-worktrees
+  ryvz why finishing-a-development-branch
+  ryvz doctor
+)
+```
+
 ## Share a skill between bundles
 
 [bundles.toml](bundles.toml) is a complete project manifest. It selects two

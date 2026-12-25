@@ -42,7 +42,7 @@ Full installation for the current user (Python 3.12+, Rust 1.94+)
                                          Hooks and provider settings are separate
 
 Individual skills (default ~/.agents/skills)
-./install.sh skill ID                    Install a single skill, e.g. code-review
+./install.sh skill ID                    Install a skill and its required skills
 ./install.sh last30days                  Install the research skill and its CLI launcher
 
 Experimental project setup

@@ -6,28 +6,46 @@ Each imported package keeps its own terms.
 
 ## Imported skills
 
-[ryvz.toml](ryvz.toml) maps the 12 imported skills to five Git submodules.
+[ryvz.toml](ryvz.toml) maps 69 imported skills to seven Git submodules.
 [ryvz.lock](ryvz.lock) records full commits and SHA-256 digests of the registered
 notice files. The [category indexes](skills/engineering/README.md) link to
 the selected source directories, including [product skills](skills/product/README.md).
 
 | Source | Content | Notices kept with installed packages |
 | --- | --- | --- |
-| [mattpocock/skills](https://github.com/mattpocock/skills) | Code review, grill-me and grilling | MIT |
+| [mattpocock/skills](https://github.com/mattpocock/skills) | `grill-me` shortcut | MIT |
 | [phuryn/pm-skills](https://github.com/phuryn/pm-skills) | Product discovery, strategy and market analysis | MIT |
+| [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills) | Marketing, customer research, pricing and conversion | MIT |
+| [obra/superpowers](https://github.com/obra/superpowers) | Five [agent workflows](skills/agents-workflow/README.md) and their helpers | MIT |
 | [JuliusBrussee/caveman](https://github.com/JuliusBrussee/caveman) | Caveman skill | Apache-2.0 `LICENSE`, `LICENSE-MIT`, `LICENSING.md` and `NOTICE` |
 | [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) | Minimal changes | MIT |
 | [mvanhorn/last30days-skill](https://github.com/mvanhorn/last30days-skill) | Research skill and Python launcher | MIT and nested vendor notices |
 
-The source archive contains links and pins. The compiled executable embeds
+The source archive contains local adaptations, links and pins. The compiled executable embeds
 selected files and notices. Installation retains package-local notices and
 adds repository notices, using `UPSTREAM-` if a name is taken. Top-level
 evaluation directories and the promotional assets in last30days are excluded.
+
+## Local adaptations
+
+The [Product](skills/product/README.md) and [Marketing](skills/marketing/README.md)
+indexes link to each adapted skill and its pinned original. The 31 PM Skills
+and 29 Marketing Skills packages reuse openctx or existing project knowledge
+for definitions, audience and positioning. The [generator](scripts/knowledge.py)
+also adjusts companion documents and links to resources outside each package.
+Unchanged resources and MIT notices come from the corresponding submodule.
+
+The local [code-review](skills/engineering/code-review/SKILL.md) and
+[grilling](skills/engineering/grilling/SKILL.md) skills adapt Matt Pocock's
+[review process](https://github.com/mattpocock/skills/tree/688f28b1fffc493a91d0d92f4a41ec1a8a853194/skills/engineering/code-review)
+and [design interview](https://github.com/mattpocock/skills/tree/688f28b1fffc493a91d0d92f4a41ec1a8a853194/skills/productivity/grilling)
+to use an existing openctx workspace. Both retain his MIT notice and UI metadata.
+Updating the Matt submodule leaves these two local adaptations unchanged.
+
 The [ryvz](skills/core/ryvz/LICENSE) and
 [context-terms](skills/core/context-terms/LICENSE) skills retain the original
-MIT notice from the supplied source. A standalone install copies just one
-skill directory. Its notice credits the original skills contributors even
-when the repository's root files are absent.
+MIT notice from the supplied source. Each package carries its notice even
+when installed independently.
 
 Review nested notices, scripts and dependencies when a pin changes. Source
 checks verify the recorded bytes. Review distribution terms separately before

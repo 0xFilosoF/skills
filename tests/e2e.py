@@ -179,13 +179,16 @@ with tempfile.TemporaryDirectory() as tmp:
         "caveman",
     )
     assert set(json.loads(run(categorised, "categories"))) == {
+        "agents-workflow",
         "core",
         "engineering",
+        "marketing",
         "product",
+        "research",
     }
     assert (
         "mattpocock/skills@"
-        in json.loads(run(categorised, "why", "code-review"))["upstream"]
+        in json.loads(run(categorised, "why", "grill-me"))["upstream"]
     )
     assert (files(categorised) / "last30days/scripts/last30days.py").is_file()
     assert not (files(categorised) / "last30days/assets").exists()
@@ -193,15 +196,34 @@ with tempfile.TemporaryDirectory() as tmp:
         assert (files(categorised) / "caveman" / name).read_bytes() == (
             root / "upstreams/caveman" / name
         ).read_bytes()
-    assert (
-        run(categorised, "read", "code-review")
-        == (root / "upstreams/matt/skills/engineering/code-review/SKILL.md").read_text()
-    )
+    for name in ("code-review", "grilling"):
+        expected = (root / "skills/engineering" / name / "SKILL.md").read_text()
+        assert run(categorised, "read", name) == expected
+        assert run(empty, "read", name) == expected
     run(categorised, "sync")
     assert {"catalog", "tools", "skills", "agents", "clients"}.isdisjoint(
         tomllib.loads((categorised / "ryvz.toml").read_text())
     )
     assert "publisher" not in tomllib.loads((categorised / "ryvz.lock").read_text())
+    workflow = directory("workflow")
+    run(workflow, "init", "--skills", "subagent-driven-development,marketing-plan,pricing")
+    installed = files(workflow)
+    assert {p.name for p in installed.iterdir()} == {
+        "ryvz", "subagent-driven-development", "using-git-worktrees",
+        "finishing-a-development-branch", "marketing-plan", "marketing-ideas", "pricing",
+    }
+    helper = installed / "subagent-driven-development/scripts/sdd-workspace"
+    assert helper.is_file() and (os.name == "nt" or os.access(helper, os.X_OK))
+    assert (installed / "marketing-ideas/references/ideas-by-category.md").is_file()
+    for name, category, doc in [
+        ("marketing-plan", "marketing", "SKILL.md"),
+        ("pricing", "product", "references/pricing-page-teardown.md"),
+    ]:
+        expected = (root / "skills" / category / name / doc).read_text()
+        assert (installed / name / doc).read_text() == expected
+        assert run(workflow, "read", name, doc) == expected
+    run(workflow, "doctor")
+
     badpub = directory("bad-pins")
     shutil.copy(root / "ryvz.toml", badpub)
     run(lab, "list", "--from", str(badpub), ok=False)
@@ -334,7 +356,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "ryvz tools" in run(team, "init", *args)
     assert {x.name for x in team.iterdir()} == {"ryvz.toml", "ryvz.lock", ".agents"}
     assert {x.name for x in (team / ".agents").iterdir()} == {"skills"}
-    assert len(list(files(team).iterdir())) == 5
+    assert len(list(files(team).iterdir())) == 6
     assert (team / "ryvz.toml").read_text() == (root / "examples/team.toml").read_text()
     original = snapshot(team)
     run(team, "init", *args, ok=False)
@@ -549,7 +571,7 @@ with tempfile.TemporaryDirectory() as tmp:
     manifest = (root / "ryvz.toml").read_text()
     (pub / "ryvz.toml").write_text(manifest.split("[skills]")[0])
     for sid, entry in tomllib.loads(manifest)["skills"].items():
-        if sid not in {"ryvz", "code-review", "grill-me", "grilling"}:
+        if sid not in {"ryvz", "code-review", "grill-me", "grilling", "evidence-driven-engineering"}:
             continue
         if "source" in entry:
             src = root / "upstreams" / entry["source"] / entry["path"]
@@ -620,13 +642,16 @@ with tempfile.TemporaryDirectory() as tmp:
         )
         assert not list(empty.iterdir())
         assert not (gitproject / ".ryvz-applying").exists()
-    # Model a real publisher with Git links. Only the selected external
-    # repository is reachable. Several engineering skills share that checkout.
+    # Model a publisher with local adaptations and a pinned external wrapper.
+    # Only the selected external repository is reachable.
     publisher = directory("gitlinks")
     git(publisher, "init", "-q", "--object-format=sha1")
     for filename in ["ryvz.toml", "ryvz.lock", ".gitmodules"]:
         shutil.copy(root / filename, publisher)
-    shutil.copytree(root / "skills/core", publisher / "skills/core")
+    for name, entry in tomllib.loads(manifest)["skills"].items():
+        if "source" not in entry:
+            path = Path("skills") / entry["category"] / name
+            shutil.copytree(root / path, publisher / path)
     git(publisher, "add", ".")
     pins = tomllib.loads(initial_lock.decode())["sources"]
     for name in {
@@ -656,9 +681,13 @@ with tempfile.TemporaryDirectory() as tmp:
     assert tomllib.loads((imports / "ryvz.toml").read_text())["project"]["source"] == (
         "ryvz-fixture/submodules@" + sha
     )
-    assert (files(imports) / "code-review/LICENSE").read_bytes() == (
-        root / "upstreams/matt/LICENSE"
-    ).read_bytes()
+    for name in ("code-review", "grill-me", "grilling"):
+        assert (files(imports) / name / "LICENSE").read_bytes() == (
+            root / "upstreams/matt/LICENSE"
+        ).read_bytes()
+        assert (files(imports) / name / "SKILL.md").read_bytes() == (
+            root / "skills/engineering" / name / "SKILL.md"
+        ).read_bytes()
     before = snapshot(imports)
     shutil.rmtree(files(imports) / "code-review")
     run(imports, "sync", overrides=settings)

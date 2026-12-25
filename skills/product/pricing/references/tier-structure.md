@@ -1,0 +1,1 @@
+../../../../upstreams/marketing/skills/pricing/references/tier-structure.md

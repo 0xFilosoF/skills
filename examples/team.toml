@@ -14,13 +14,16 @@ openctx = true
 minimal = false
 
 [roles.context]
-description = "Check agreed terms and rules in an openctx workspace."
+description = "Find agreed definitions and decisions in openctx or the project knowledge base."
 skills = ["context-terms"]
 
 [roles.engineering]
-description = "Review code and question design decisions."
+description = "Implement and verify changes, challenge a design or review a diff."
 bundles = ["review"]
-skills = ["grill-me"]
+skills = [
+    "evidence-driven-engineering",
+    "grill-me",
+]
 
 [bundles.onboarding]
 skills = [
@@ -36,3 +39,8 @@ skills = [
 
 [requires]
 grill-me = ["grilling"]
+marketing-plan = ["marketing-ideas"]
+subagent-driven-development = [
+    "finishing-a-development-branch",
+    "using-git-worktrees",
+]

@@ -1,0 +1,1 @@
+../../../../upstreams/marketing/skills/ads/references/operating-check.md

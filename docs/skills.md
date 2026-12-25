@@ -7,9 +7,9 @@ The [manifest design](adr/0002-manifests.md) explains how the readers differ.
 | Publisher file | Maintained by | Purpose |
 | --- | --- | --- |
 | [ryvz.toml](../ryvz.toml) | Contributors | Skills, categories, roles, bundles, dependencies and agent IDs |
-| [.gitmodules](../.gitmodules) | Git | Paths and HTTPS URLs of five skill repositories |
+| [.gitmodules](../.gitmodules) | Git | Paths and HTTPS URLs of seven skill repositories |
 | `upstreams/<key>` | Git | A gitlink records each submodule commit in the parent index |
-| [ryvz.lock](../ryvz.lock) | Source scripts | Repository names, revisions and SHA-256 notice digests for five skill sources and two optional tools |
+| [ryvz.lock](../ryvz.lock) | Source scripts | Repository names, revisions and SHA-256 notice digests for seven skill sources and two optional tools |
 | `skills/<category>/` | Contributors and `render` | Local packages, generated links to external directories and a README per category |
 | [plugin.json](../.claude-plugin/plugin.json) | `render` | Exact package directories for discovery |
 
@@ -23,10 +23,44 @@ The [manifest design](adr/0002-manifests.md) explains how the readers differ.
 | `[roles.<id>]` | A task description and the skills and bundles available for it |
 | `[requires]` | Dependencies between individual skills |
 
+Use `[requires]` when a skill needs another skill to work. Both `ryvz init`
+and `./install.sh skill ID` follow the complete chain and reject cycles.
+The native `npx skills` picker uses explicit selections. Keep optional
+tools such as openctx outside the dependency table.
+
 Agent IDs appear in `ryvz list` and the setup menu. Choosing an agent records
 its ID in `project.agents`. All agents share `.agents/skills/`. If a client
 needs a hook or project links, document that step in the
 [integration guide](cli.md#optional-integrations) and test its adapter.
+
+## Product and marketing
+
+Each category has two disjoint bundles. Product has 18 P0 and 12 P1 skills.
+Marketing has 11 P0 and 19 P1 skills. Choose a P0 bundle for frequent tasks
+or a P1 bundle for specialized work. Selecting the role includes both.
+The priority column in each category index comes from these bundles.
+
+| Question | Choose |
+| --- | --- |
+| Which revenue model fits the product? | `monetization-strategy` |
+| Which tiers and prices should we offer? | `pricing` |
+| Who already serves this market? | `competitor-analysis` |
+| How do these companies compare? | `competitor-profiling` |
+| Which audience and channel should we test first? | `gtm-strategy` |
+| How should we allocate a known budget and team? | `marketing-plan` with `marketing-ideas` |
+
+The `overrides` list names tracked Markdown files in an imported package.
+The [generator](../scripts/knowledge.py) adapts those files to use openctx
+or the project's knowledge base. Helpers, unmodified references and notices
+stay in the pinned source. Native clients follow links for those files.
+The CLI and installer select the same resources directly from the checkout.
+
+After updating a pin, inspect new instructions and companion documents for
+hardcoded paths. Adjust the generator and override list together. Run
+`python3 scripts/sources.py render` and inspect the diff. The generator
+refuses to overwrite a symlink. If an existing reference becomes an
+override, remove its generated link first. Never edit through a link.
+`./install.sh check` compares the generated Markdown against the pinned input.
 
 ## Restore and check
 
@@ -42,7 +76,7 @@ the lock and index if a gitlink differs. After a reviewed URL change, run
 `git submodule sync` before restoring. In a source archive without the parent
 `.git` directory, the installer fetches the exact locked revisions instead.
 
-The parent and its five native submodules use the same Git object format
+The parent and its seven native submodules use the same Git object format
 (SHA-1). The SHA-256 digests in the publisher lock cover file contents and
 are independent of Git object IDs. An application can use SHA-1 or SHA-256.
 The CLI checks out a remote publisher in a separate temporary repository.
@@ -98,3 +132,8 @@ recording them and update [THIRD_PARTY.md](../THIRD_PARTY.md) as needed.
 
 Updating the publisher leaves existing application locks and installed CLIs
 unchanged. Review each application update separately.
+
+The [local Matt adaptations](../THIRD_PARTY.md#local-adaptations) ship from
+`skills/engineering/` through all three installers. When updating `matt`,
+compare both procedures with their linked originals and check that the
+imported `grill-me` shortcut still calls `grilling`.

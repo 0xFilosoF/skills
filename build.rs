@@ -52,7 +52,7 @@ fn local(dir: &Path, base: &Path, id: &str, out: &mut Vec<String>) -> Result<()>
 fn package(root: &Path, id: &str, skill: &Skill, pins: &Pins, out: &mut Vec<String>) -> Result<()> {
     if let Some((key, path)) = skill.import() {
         let repo = root.join("upstreams").join(key);
-        for (name, file) in upstream::files(&repo, &pins[key], path, id)? {
+        for (name, file) in upstream::files(&repo, &pins[key], path, id, root, skill)? {
             include(id, &name, &file, out);
         }
     } else {

@@ -1,0 +1,1 @@
+../../../../upstreams/marketing/skills/marketing-plan/references/growth-patterns.md

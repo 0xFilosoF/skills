@@ -1,0 +1,1 @@
+../../../../upstreams/marketing/skills/cro/references/screen-simplification.md

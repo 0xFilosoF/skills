@@ -1,0 +1,1 @@
+../../../../upstreams/marketing/skills/offers/references/scarcity-urgency.md

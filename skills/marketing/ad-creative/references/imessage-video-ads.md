@@ -1,0 +1,1 @@
+../../../../upstreams/marketing/skills/ad-creative/references/imessage-video-ads.md
