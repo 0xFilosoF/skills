@@ -11,13 +11,18 @@ env:
 
 jobs:
   test:
-    name: Rust / ${{ matrix.os }} / stable
-    runs-on: ${{ matrix.os }}
+    name: Rust / ${{ matrix.check || matrix.runner }} / stable
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-latest, windows-latest]
+        include:
+          - runner: ubuntu-24.04
+          - runner: macos-26-intel
+            # Keep the check name required by the main branch ruleset.
+            check: macos-latest
+          - runner: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
