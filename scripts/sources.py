@@ -76,6 +76,8 @@ def git(*args, cwd=ROOT):
             "-c",
             "core.autocrlf=false",
             "-c",
+            "core.eol=lf",
+            "-c",
             "protocol.version=0",
             *args,
         ],

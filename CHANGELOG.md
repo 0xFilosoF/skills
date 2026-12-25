@@ -6,6 +6,8 @@ The first release targets `ryvz 0.1.0` and requires Rust 1.94 or newer.
 
 ### Added
 
+- `./install.sh all` installs every skill, builds `ryvz`, `openctx` and full
+  `rtk` with locked dependencies, and adds the `last30days` launcher.
 - `ryvz init` offers a terminal menu with roles, agents, optional bundles and
   skills, a file summary and explicit confirmation. `ryvz plan` previews the
   same selection in scripts.
@@ -32,6 +34,8 @@ The first release targets `ryvz 0.1.0` and requires Rust 1.94 or newer.
 
 ### Fixed
 
+- Git checkouts use LF for upstream text on Windows. The native installation
+  test accepts colored skill counts from GitHub Actions.
 - A changed destination or project file stops an apply before it overwrites
   concurrent edits. Failed writes attempt to restore the prior state.
 - Repository notice digests are validated during builds and source resolution.

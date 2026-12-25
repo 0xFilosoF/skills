@@ -1,7 +1,7 @@
 # Try ryvz
 
 Start each example in the root of the skills repository after
-[installing ryvz](../README.md#quick-start). Each block uses a temporary
+[installing ryvz](../README.md#experimental-cli). Each block uses a temporary
 directory and leaves your shell in the original checkout.
 
 ## Review a pull request

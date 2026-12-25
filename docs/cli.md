@@ -7,6 +7,10 @@ directory. Start them in an application with no existing ryvz project files.
 
 ## Start a project
 
+Follow the [build instructions](../README.md#experimental-cli) first.
+`RYVZ_PREFIX` defaults to `~/.local`. With initialized submodules, you can
+also run `cargo install --locked --path .` from the skills repository.
+
 ```sh
 ryvz list
 ryvz plan --roles engineering --bundles onboarding --agents codex,pi
@@ -210,11 +214,23 @@ retry. The lock contains no workspace documents or access credentials.
 ### Standalone skills and tools
 
 `RYVZ_PREFIX` defaults to `~/.local` and `RYVZ_USER_SKILLS` to `~/.agents/skills`.
-Use absolute paths. `./install.sh skill ID` installs a package with notices and
-records an ownership receipt in `$RYVZ_PREFIX/share/ryvz/receipts/`. Existing
-unmanaged or edited packages stop the operation.
+Use absolute paths. `./install.sh skill ID` installs one package with notices.
+`./install.sh all` installs every entry from `[skills]` plus `ryvz`, `openctx`,
+full `rtk` and the `last30days` launcher in `$RYVZ_PREFIX/bin/`. It requires
+Bash, Git, Python 3.12+ for the launcher, Rust 1.94+, Cargo and a native
+linker. Cargo downloads each build's locked dependencies. The pinned RTK
+lockfile uses yanked versions of `serde`, `serde_core` and `serde_derive`
+1.0.229. Cargo warns about these during installation.
 
-- `./install.sh last30days` also installs a launcher under `$RYVZ_PREFIX/bin`.
+The installer records skill ownership in `$RYVZ_PREFIX/share/ryvz/receipts/`.
+It checks for unmanaged or edited skills, launcher conflicts and changed
+notices before starting the builds. If a build fails, earlier Cargo installs
+remain in the prefix. Skills and the launcher are applied after all builds
+succeed. Failed skill replacements attempt to restore prior skills and receipts.
+Run `./install.sh all` again after fixing the error. Hooks and agent settings
+require separate commands.
+
+- `./install.sh last30days` installs just that skill and its launcher.
   Review the helper and run `last30days --preflight` before enabling external
   providers. A team installation of the skill creates no global launcher.
 - RTK filters command output independently of ryvz.

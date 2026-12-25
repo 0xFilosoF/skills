@@ -1,25 +1,34 @@
-# Contributing to ryvz
+# Contributing to skills
 
-Start with the [quick start](README.md#quick-start), [CLI reference](docs/cli.md)
-and [guide to skills and agents](docs/skills.md). Use English for project-owned text. Keep
-source notices and quoted UTF-8 data intact. Use synthetic projects in examples,
-reports and tests. Follow our [code of conduct](CODE_OF_CONDUCT.md).
+Start with the [quick start](README.md#quick-start) and the [guide to skills
+and agents](docs/skills.md). For changes to the experimental ryvz CLI, see
+the [CLI reference](docs/cli.md). Use English for project-owned text. Keep
+source notices and quoted UTF-8 data intact. Use synthetic projects in
+examples, reports and tests. Follow our [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Set up a checkout
 
-Use Bash, Git with symlink support, Python 3.11+, Rust 1.94 via rustup and Node.js 24.
-The pinned toolchain includes rustfmt and Clippy. The installer uses the Python
-standard library. Run the following from the repository root.
+For a skill change, use Bash, Git with symlink support and Python 3.11+.
+The installer and tests use the Python standard library. Run these checks
+from the repository root.
 
 ```sh
 ./install.sh sources
+./install.sh check
+python3 tests/check_manifest.py
+```
+
+For the full suite, add Rust via rustup and Node.js 24. Local development
+uses Rust 1.94 with rustfmt and Clippy. GitHub Actions uses stable Rust.
+
+```sh
 scripts/verify.sh
 ```
 
 The script checks the submodules, generated indexes, Rust formatting, lints,
 documentation, unit tests, project flows, terminal prompts, installer and agent
-adapters. Terminal and installer tests run on Unix. The CI matrix also compiles
-and tests the Rust code on macOS, Windows and the minimum Rust version.
+adapters. Terminal and installer tests run on Unix. CI tests Rust on Linux,
+macOS and Windows.
 
 For a quick loop, use `cargo test --locked` or build with `cargo build --locked`
 and run `python3 tests/terminal.py`. Use an empty temporary project for manual
@@ -29,8 +38,6 @@ Optional checks cover external interfaces.
 
 ```sh
 shellcheck install.sh scripts/*.sh
-ruff check scripts tests
-ruff format --check scripts tests
 actionlint
 cargo audit
 cargo deny check

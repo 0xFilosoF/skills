@@ -6,28 +6,26 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  RUSTUP_TOOLCHAIN: stable
 
 jobs:
   test:
-    name: Rust / ${{ matrix.os }} / ${{ matrix.rust }}
+    name: Rust / ${{ matrix.os }} / stable
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, macos-latest, windows-latest]
-        rust: [stable]
-        include:
-          - os: ubuntu-24.04
-            rust: 1.94.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: git -c core.autocrlf=false submodule update --init --depth 1 --jobs 4 --checkout
-      - run: rustup toolchain install ${{ matrix.rust }} --profile minimal
-      - run: cargo +${{ matrix.rust }} test --locked
-      - run: cargo +${{ matrix.rust }} run --locked -- --version
+      # Some sources declare text=auto without specifying an end-of-line style.
+      - run: git -c core.autocrlf=false -c core.eol=lf submodule update --init --depth 1 --jobs 4 --checkout
+      - run: cargo test --locked
+      - run: cargo run --locked -- --version
 
   verify:
     name: Skills, CLI and adapters
@@ -60,7 +58,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: cargo +stable install --locked cargo-audit cargo-deny
+      - run: cargo install --locked cargo-audit cargo-deny
       - run: cargo deny check
       - run: cargo audit
       - run: go install github.com/zricethezav/gitleaks/v8@v8.30.0

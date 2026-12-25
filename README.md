@@ -1,172 +1,134 @@
-# ryvz
+# skills
 
-> **Work in progress.** This first version is for testing in disposable
-> projects. Commands and file formats may change. Build from source and see
-> the [changelog](CHANGELOG.md) and [contributing guide](CONTRIBUTING.md).
+A collection of agent skills for code review, design discussions, product
+discovery and research. Pick the skills you need and use them in your agent.
 
-**Roles You Version. Zero guesswork.**
-
-Choose skills for a project, commit the selection and restore it on another machine.
-`ryvz` installs one shared tree in `.agents/skills/`. The host model decides
-which instructions to read. A prompt never triggers an install or a lock update.
-
-[Quick start](#quick-start) · [Bundles](#bundles) · [Skills and agents](#skills-and-agents) · [Examples](examples/README.md) · [CLI reference](docs/cli.md)
+[Quick start](#quick-start) · [Available skills](#available-skills) · [Install for your user](#install-for-your-user) · [Experimental CLI](#experimental-cli) · [Contributing](CONTRIBUTING.md)
 
 ## Quick start
 
-Build from a checkout with Bash, Git, Python 3.11+, Rust **1.94** and a native
-linker. The first build fetches five skill submodules and Cargo dependencies.
+From your project directory, use Git and the [Skills CLI](https://github.com/vercel-labs/skills)
+through `npx`. You can browse the collection before installing anything.
+
+```sh
+npx skills add 0xFilosoF/skills --list
+```
+
+Run the interactive picker to choose skills and agents.
+
+```sh
+npx skills add 0xFilosoF/skills
+```
+
+Or install just `code-review` for Codex in the current project.
+
+```sh
+npx skills add 0xFilosoF/skills --skill code-review --agent codex --copy -y
+```
+
+Open a new agent session and try “Review the changes since main. Which
+failure cases are missing tests?” The Codex example writes
+`.agents/skills/code-review/` and `skills-lock.json`. Installation works
+without Python, Rust or `ryvz`. Some skills use additional tools at runtime.
+
+## Available skills
+
+| Category | Skills |
+| --- | --- |
+| [Engineering](skills/engineering/README.md) | `code-review`, `grill-me`, `grilling`, `ponytail`, `caveman` |
+| [Product](skills/product/README.md) | `interview-script`, `summarize-interview`, `prioritize-assumptions`, `gtm-strategy`, `competitor-analysis`, `market-sizing`, `last30days` |
+| [Core](skills/core/README.md) | `context-terms`, `ryvz` |
+
+- Install `grill-me` and `grilling` together for design interviews.
+- `context-terms` looks up definitions in an existing [openctx](https://github.com/0xFilosoF/openctx) workspace.
+- `last30days` uses Python 3.12+ for research. Review the
+  [upstream setup](https://github.com/mvanhorn/last30days-skill) before enabling providers.
+- The `ryvz` entry skill helps an agent discover project roles and bundles
+  when you use the [experimental CLI](#experimental-cli).
+
+Skills come from five pinned [Git submodules](.gitmodules). The
+category pages link to the exact sources. Discovery can fetch all five
+repositories even when you select a single skill.
+
+## Install for your user
+
+To install one skill across projects, clone this repository. This requires
+Bash, Git and Python 3.11+ with only the standard library.
 
 ```sh
 git clone https://github.com/0xFilosoF/skills.git
 cd skills
-./install.sh ryvz
-export PATH="$HOME/.local/bin:$PATH"
-ryvz --version
-ryvz list
+./install.sh skill code-review
 ```
 
-Set `RYVZ_PREFIX` to an absolute directory to change the default `~/.local`.
-With initialized submodules, `cargo install --locked --path .` also works.
-You can skip [openctx and RTK](#optional-tools) for a normal installation.
+Skills go into `~/.agents/skills/`. Set `RYVZ_USER_SKILLS` to an absolute path
+for another destination. The installer stops on unmanaged or edited skills.
+Use one installer per destination.
 
-### In a project
+### Full installation
 
-Run `ryvz init` in your **application** directory or try it in an empty one.
-The skills repository already has its own manifest.
+From the checkout, install **all 14 skills and all four commands** with
+Python 3.12+, Rust 1.94+, Cargo and a native linker.
 
 ```sh
+./install.sh all
+export PATH="$HOME/.local/bin:$PATH"
+ryvz tools
+```
+
+The installer restores pinned sources and checks their notices. Cargo
+downloads locked dependencies and builds `ryvz`, `openctx` and full `rtk`
+with its [engine](THIRD_PARTY.md#other-software). The `last30days` launcher
+runs the installed Python skill. Commands go into `~/.local/bin/` by default.
+Set `RYVZ_PREFIX` to change the prefix.
+
+Agent hooks, provider credentials and optional research integrations remain
+separate. Run `./install.sh help` for individual installs and see the
+[tool notes](docs/cli.md#tool-installation) for build details.
+
+## Experimental CLI
+
+> **Work in progress.** `ryvz` is an experiment in sharing a team's skill
+> selection through Git. Try it in a disposable project. Commands and file
+> formats may change.
+
+A **bundle** groups skills. A **role** describes when the agent might use
+them. The `engineering` role includes the `review` bundle and `grill-me`.
+The other built-in bundle, `onboarding`, pairs `code-review` with `context-terms`.
+
+From this checkout, build with Rust 1.94+ and a native linker.
+
+```sh
+./install.sh ryvz
+export PATH="$HOME/.local/bin:$PATH"
+ryvz list
 cd "$(mktemp -d)"
 ryvz init
 ```
 
-```text
-┌  ryvz init
-├  ↑ ↓ move   Space toggle   Enter continue   Esc cancel
-│
-◆  Roles
-│    [ ] context
-│  › [x] engineering (Review code and question design decisions. Bundles: review.)
-│    [ ] minimal-changes
-│    [ ] product
-│    [ ] research
-│    [ ] terse
-└
-```
+Choose roles, agents and optional bundles in the terminal. Press Space to
+toggle, Enter to continue and **y** to confirm after reviewing the files.
+For scripts, try `ryvz plan --bundles review` in a fresh directory, then
+`ryvz init --bundles review`.
 
-Choose agents, then optional bundles, individual skills, minimal mode or
-openctx. Review the resolved packages and press **y** to write. Enter on the
-last question declines. Esc or Ctrl+C cancels the menu. The defaults select
-`engineering` and `codex`, installing `ryvz`, `code-review`, `grill-me` and `grilling`.
+Commit `ryvz.toml` and `ryvz.lock` together. Teammates with the same build
+run `ryvz onboard` to restore the project's `.agents/skills/` directory.
+Use `ryvz tools` to check for optional openctx and RTK installations.
 
-For scripts, supply a selection explicitly. `plan` previews the same operation
-without writing. Run the following in a fresh application directory.
+See the [examples](examples/README.md), [CLI reference](docs/cli.md),
+[design decisions](docs/adr/) and [changelog](CHANGELOG.md).
 
-```sh
-ryvz plan --roles engineering --agents codex
-ryvz init --roles engineering --agents codex
-ryvz doctor
-ryvz why grilling
-git add ryvz.toml ryvz.lock
-```
+## Contributing
 
-| Project path | Purpose |
-| --- | --- |
-| `ryvz.toml` | Editable team roles, bundles, agents, source and options |
-| `ryvz.lock` | Resolved owners, origins and checksums for deterministic restoration |
-| `.agents/skills/<id>/` | One directory per installed skill, shared across agents |
+See the [contributing guide](CONTRIBUTING.md), [skill maintenance guide](docs/skills.md)
+and [release checklist](docs/release.md). Report sensitive issues
+[privately](SECURITY.md). Original work is [MIT licensed](LICENSE).
+Imported skills retain their [upstream notices](THIRD_PARTY.md).
 
-On another machine, install the same build, clone the application and run
-`ryvz onboard`. It restores the lock and checks an existing openctx workspace
-when enabled. Use `ryvz roles` and `ryvz role engineering` to explore.
+## Special thanks
 
-To change the selection, edit `ryvz.toml`, inspect `ryvz preview`, then run
-`ryvz lock`. A regular `ryvz sync` never updates the lock. Locally edited skills
-and unmanaged collisions stop the operation. See the [update and recovery
-guide](docs/cli.md#review-an-update) before removing a team skill.
-
-## Bundles
-
-A **skill** is one procedure. A **bundle** installs a group of skills together.
-A **role** tells the agent when a group or individual skill might help.
-For example, the `engineering` role includes the `review` bundle and `grill-me`.
-
-| Bundle in [ryvz.toml](ryvz.toml) | Skills | Use it to |
-| --- | --- | --- |
-| `review` | `code-review`, `grilling` | Review a change and question design decisions |
-| `onboarding` | `code-review`, `context-terms` | Learn how to review code and look up team terminology |
-
-Try a bundle on its own in a fresh directory. In the menu, clear the default
-role with Space, confirm your agents and select **Bundle · review**.
-
-```sh
-ryvz bundles
-ryvz bundle review
-ryvz plan --bundles review
-ryvz init --bundles review
-ryvz why code-review
-```
-
-The project gets `ryvz`, `code-review` and `grilling`. If two bundles use
-`code-review`, the lock tracks both owners and keeps one copy. Try the
-[two-bundle example](examples/README.md#share-a-skill-between-bundles).
-
-## Skills and agents
-
-The `[skills]` table in [ryvz.toml](ryvz.toml) defines 14 skills. Two are
-maintained here. Twelve come from pinned [Git submodules](.gitmodules).
-
-| Category | Skills |
-| --- | --- |
-| [Core](skills/core/README.md) | ryvz, context-terms |
-| [Engineering](skills/engineering/README.md) | code-review, grill-me, grilling, ponytail, caveman |
-| [Product](skills/product/README.md) | interview-script, summarize-interview, prioritize-assumptions, gtm-strategy, competitor-analysis, market-sizing, last30days |
-
-The `[agents]` table lists Codex, Claude Code, OpenCode, Pi, Antigravity,
-Cursor, Gemini CLI and GitHub Copilot. Use `ryvz list` for their IDs.
-Dependencies expand automatically. For example, `grill-me` requires `grilling`.
-
-- `ryvz init --minimal` installs just the entry skill and serves the remaining
-  built-in roles on demand. Use `ryvz read code-review` to inspect verified text.
-  Choose a full install for helpers that need files on disk.
-- `./install.sh skill code-review` installs one skill with its notices for the
-  current user. Run this from the skills repository.
-- For direct discovery from an initialized checkout, run
-  `npx skills@1.12.2 add ../skills --skill code-review --agent codex --copy -y`
-  from a sibling application. After the repository is published, use `0xFilosoF/skills`
-  as the source. This client owns `skills-lock.json` and can fetch all five
-  submodules for a single skill. Use one installer per destination.
-
-## Optional tools
-
-Run **`ryvz tools`** from any directory to check PATH and see setup commands.
-Reuse existing installations or run one of these commands from the skills
-repository to build the revision pinned in [ryvz.lock](ryvz.lock).
-
-| Tool | When to use it | Optional build |
-| --- | --- | --- |
-| [openctx](https://github.com/0xFilosoF/openctx) | Query team knowledge with `ryvz context` or check it during `ryvz onboard` when enabled | `./install.sh openctx` |
-| [RTK](https://github.com/rtk-ai/rtk) | Filter terminal output through RTK's own agent hooks | `./install.sh rtk-core` or `./install.sh rtk` with the engine |
-
-`ryvz init --openctx` records the integration. It requires an existing workspace
-when you run `onboard` or `context`. Try the [active user example](examples/README.md#look-up-a-product-metric).
-RTK works independently. Neither tool is installed during project setup.
-
-`ryvz init` leaves agent settings alone. Inspect `ryvz hooks print codex` or
-`ryvz adapter claude-code` first. The [integration guide](docs/cli.md#optional-integrations)
-covers user hooks, private roles, openctx, RTK and last30days.
-
-## Development
-
-```sh
-./install.sh sources
-scripts/verify.sh
-```
-
-See [contributing](CONTRIBUTING.md), [maintaining skills and agents](docs/skills.md),
-[design decisions](docs/adr/), [release checks](docs/release.md) and the
-[changelog](CHANGELOG.md). Report sensitive issues [privately](SECURITY.md).
-
-Original project code uses the [MIT license](LICENSE). See
-[third-party notices](THIRD_PARTY.md) for the Mars attribution, source credits
-and the terms carried by the imported packages.
+- [ThePrimeagen](https://github.com/ThePrimeagen/skills) for showing how to turn personal programming and review habits into skills
+- [Matt Pocock](https://github.com/mattpocock/skills) for focused engineering skills and the approach to design interviews and code review
+- [PM Skills](https://github.com/phuryn/pm-skills) for organizing practical product discovery and strategy workflows
+- [Mars](https://github.com/haowjy/mars-agents) for the hashing, lockfile and change detection code adapted for `ryvz`
+- [SKM](https://github.com/skills-yaml/skm) for the approach to bundles, shared skills and safe installation

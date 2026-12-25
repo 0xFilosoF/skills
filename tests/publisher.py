@@ -3,6 +3,7 @@
 import os
 import shutil
 import subprocess as sp
+import sys
 import tempfile
 import tomllib
 from pathlib import Path
@@ -21,6 +22,7 @@ with tempfile.TemporaryDirectory() as directory:
         GIT_CONFIG_NOSYSTEM="1",
         GIT_ALLOW_PROTOCOL="file",
         RYVZ_PREFIX=str(lab / "prefix"),
+        RYVZ_USER_SKILLS=str(lab / "user-skills"),
     )
     for name in (
         "GIT_CONFIG_COUNT",
@@ -67,10 +69,20 @@ with tempfile.TemporaryDirectory() as directory:
 codex = ".agents"
 [skills]
 example = {category = "engineering",source = "demo",path = "skills/example"}
+last30days = {category = "product"}
 """)
+    local = project / "skills/product/last30days"
+    (local / "scripts").mkdir(parents=True)
+    (local / "SKILL.md").write_text("Local skill")
+    (local / "scripts/last30days.py").write_text("print('launcher works')")
     source = lab / "demo"
     tool = lab / "openctx"
-    for repo in [source, tool]:
+    rtk = lab / "rtk"
+    for repo, remote in [
+        (source, "fixture/demo"),
+        (tool, "0xFilosoF/openctx"),
+        (rtk, "rtk-ai/rtk"),
+    ]:
         repo.mkdir()
         git(repo, "init", "-q")
         (repo / "LICENSE").write_text("Example")
@@ -79,12 +91,14 @@ example = {category = "engineering",source = "demo",path = "skills/example"}
             "config",
             "--global",
             f"url.{repo.as_uri()}.insteadOf",
-            "https://github.com/0xFilosoF/openctx.git"
-            if repo == tool
-            else "https://github.com/fixture/demo.git",
+            f"https://github.com/{remote}.git",
         )
     (tool / "THIRD_PARTY.md").write_text("Notice")
     old_tool = commit(tool)
+    for folder in ("engine", "proxy"):
+        (rtk / folder).mkdir()
+        (rtk / folder / "LICENSE").write_text("Example")
+    old_rtk = commit(rtk)
     pkg = source / "skills/example"
     pkg.mkdir(parents=True)
     (pkg / "SKILL.md").write_text(
@@ -110,6 +124,14 @@ revision = "{old_tool}"
 [sources.openctx.notices]
 "LICENSE" = "{sha256(b"Example").hexdigest()}"
 "THIRD_PARTY.md" = "{sha256(b"Notice").hexdigest()}"
+
+[sources.rtk]
+repository = "rtk-ai/rtk"
+revision = "{old_rtk}"
+[sources.rtk.notices]
+"LICENSE" = "{sha256(b"Example").hexdigest()}"
+"engine/LICENSE" = "{sha256(b"Example").hexdigest()}"
+"proxy/LICENSE" = "{sha256(b"Example").hexdigest()}"
 ''')
     run(project, "python3", "scripts/sources.py", "record", "demo")
     commit(project)
@@ -143,11 +165,23 @@ revision = "{old_tool}"
     cargo = bin_dir / "cargo"
     cargo.write_text("""#!/bin/sh
 set -eu
-test "$1" = install && test "$2" = --locked && test "$3" = --root
-test "$4" = "$RYVZ_PREFIX" && test "$5" = --path && test -f "$6/THIRD_PARTY.md"
-test "$7" = --bin && test "$8" = openctx
+test "$1 $2 $3" = "install --locked --root"
+test "$4" = "$RYVZ_PREFIX"
+test "$5" = --path
+if [ "$6" = "$PWD" ]; then
+    test "$#" = 6
+    name=ryvz
+else
+    test "$7" = --bin
+    name="$8"
+    case "$name" in
+        openctx) test -f "$6/THIRD_PARTY.md" ;;
+        rtk) test -f "$6/engine/LICENSE" ;;
+        *) exit 1 ;;
+    esac
+fi
 test -z "${FAIL_BUILD:-}"
-echo ok > "$RYVZ_PREFIX/built"
+echo "$name ${9:-default}" >> "$RYVZ_PREFIX/built"
 """)
     cargo.chmod(0o755)
     # A standalone tool needs no skill configuration or submodules.
@@ -156,12 +190,58 @@ echo ok > "$RYVZ_PREFIX/built"
     install("openctx")
     for name in ["ryvz.toml", ".gitmodules"]:
         (lab / name).rename(project / name)
-    assert (lab / "prefix/built").read_text().strip() == "ok"
-    assert not list(scratch.glob("ryvz-tool-*"))
+    built = lab / "prefix/built"
+    assert built.read_text().splitlines() == ["openctx default"]
+    assert not list(scratch.iterdir())
     env["FAIL_BUILD"] = "yes"
     install("openctx", ok=False)
-    assert not list(scratch.glob("ryvz-tool-*"))
+    assert not list(scratch.iterdir())
     env.pop("FAIL_BUILD")
+    install("rtk-core")
+    assert built.read_text().splitlines()[-1] == "rtk --no-default-features"
+    built.unlink()
+
+    skills = Path(env["RYVZ_USER_SKILLS"])
+    launcher = bin_dir / "last30days"
+    install("all", "rtk", ok=False)
+    if sys.version_info < (3, 12):
+        assert "Python 3.12+" in install("all", ok=False)
+    else:
+        # A collision on the last entry must stop the run before any build.
+        conflict = skills / "last30days"
+        conflict.mkdir(parents=True)
+        assert "unmanaged" in install("all", ok=False)
+        assert not built.exists() and not (skills / "example").exists()
+        conflict.rmdir()
+        launcher.write_text("customized")
+        assert "launcher differs" in install("all", ok=False)
+        assert not built.exists() and launcher.read_text() == "customized"
+        launcher.unlink()
+        # A bad pin in the last tool must block the first Cargo install.
+        original_lock = lock.read_text()
+        lock.write_text(original_lock.replace('"engine/LICENSE"', '"unknown"'))
+        assert "license change" in install("all", ok=False)
+        assert not built.exists() and not list(scratch.iterdir())
+        lock.write_text(original_lock)
+        env["FAIL_BUILD"] = "yes"
+        install("all", ok=False)
+        assert not list(skills.iterdir()) and not launcher.exists()
+        assert not list(scratch.iterdir())
+        env.pop("FAIL_BUILD")
+        install("all")
+        assert built.read_text().splitlines() == [
+            "ryvz default", "openctx default", "rtk default"
+        ]
+        assert {p.name for p in skills.iterdir()} == {"example", "last30days"}
+        assert run(lab, launcher) == "launcher works"
+        assert not (lab / ".codex").exists() and not (lab / ".claude").exists()
+        assert "0 changed" in install("all")
+        built.unlink()
+        (skills / "example/notes").write_text("mine")
+        assert "edited skill" in install("all", ok=False)
+        assert not built.exists() and not list(scratch.iterdir())
+        print("Full install, default RTK engine, launcher and conflict checks passed.")
+
     valid = lock.read_text()
     lock.write_text(valid.replace("0xFilosoF/openctx", "fixture/replaced"))
     install("sources")

@@ -22,6 +22,8 @@ pub(crate) fn git(root: &Path, args: &[&str]) -> Result<String> {
             "-c",
             "core.autocrlf=false",
             "-c",
+            "core.eol=lf",
+            "-c",
             "protocol.version=0",
         ])
         .args(args)

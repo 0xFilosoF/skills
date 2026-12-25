@@ -2,7 +2,6 @@
 # Repository installer. Run with no arguments to see the available operations.
 set -euo pipefail
 cd "$(dirname "$0")"
-root="$(pwd -P)"
 prefix="${RYVZ_PREFIX:-$HOME/.local}"
 case "$prefix" in /*) ;; *) echo "Use an absolute RYVZ_PREFIX" >&2; exit 2;; esac
 export RYVZ_PREFIX="$prefix"
@@ -13,26 +12,9 @@ if [[ $# -gt 0 ]]; then shift; fi
 case "$cmd" in
   sources) exec python3 scripts/sources.py fetch "$@" ;;
   check|outdated|update) exec python3 scripts/sources.py "$cmd" "$@" ;;
-  ryvz)
-    [[ $# -eq 0 ]] || { echo "Run one install command at a time." >&2; exit 2; }
-    python3 scripts/sources.py fetch
-    cargo install --locked --root "$prefix" --path "$root"
-    printf 'Add %s/bin to your PATH if needed.\n' "$prefix"
+  all|ryvz|openctx|rtk|rtk-core|last30days|skill|hooks)
+    exec python3 scripts/personal.py "$cmd" "$@"
     ;;
-  openctx|rtk|rtk-core)
-    [[ $# -eq 0 ]] || { echo "Run one install command at a time." >&2; exit 2; }
-    tool="${cmd%-core}"
-    stage="$(mktemp -d "${TMPDIR:-/tmp}/ryvz-tool-XXXXXXXX")"
-    trap 'rm -rf -- "$stage"' EXIT
-    python3 scripts/sources.py prepare-tool "$tool" "$stage"
-    if [[ "$cmd" == rtk-core ]]; then set -- --no-default-features; fi
-    if [[ "$cmd" == rtk ]]; then
-      echo "Full RTK includes rtk-engine. Review the engine license before distribution."
-    fi
-    cargo install --locked --root "$prefix" --path "$stage" --bin "$tool" "$@"
-    printf 'Add %s/bin to your PATH if needed.\n' "$prefix"
-    ;;
-  last30days|skill|hooks) exec python3 scripts/personal.py "$cmd" "$@" ;;
   rtk-hooks)
     [[ $# -eq 1 || ( $# -eq 2 && "$2" == --apply ) ]] || { echo 'rtk-hooks CLIENT [--apply]' >&2; exit 2; }
     case "$1" in
@@ -55,19 +37,23 @@ case "$cmd" in
     ;;
   help|-h|--help)
     cat <<'HELP'
-Start here
-./install.sh ryvz                        Build and install ryvz with built-in skills
+Full installation for the current user (Python 3.12+, Rust 1.94+)
+./install.sh all                         Install all skills, ryvz, openctx, full RTK and last30days
+                                         Hooks and provider settings are separate
+
+Individual skills (default ~/.agents/skills)
+./install.sh skill ID                    Install a single skill, e.g. code-review
+./install.sh last30days                  Install the research skill and its CLI launcher
+
+Experimental project setup
+./install.sh ryvz                        Build and install the ryvz CLI
+./install.sh hooks CLIENT                Install a user adapter for ryvz
 
 Optional tools (run ryvz tools to check PATH)
 ./install.sh openctx                     Install the pinned openctx CLI
 ./install.sh rtk                         Install full RTK including its engine
 ./install.sh rtk-core                    Install the RTK hook core without the engine
 ./install.sh rtk-hooks CLIENT [--apply]  Preview or delegate user setup to RTK
-
-Personal skills and adapters
-./install.sh last30days                  Install one user skill and its CLI launcher
-./install.sh skill ID                    Install a standalone user skill
-./install.sh hooks CLIENT                Install a user adapter for ryvz
 
 Repository maintenance
 ./install.sh sources [all|NAME...]       Restore skill submodules only

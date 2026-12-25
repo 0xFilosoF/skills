@@ -37,8 +37,11 @@ with tempfile.TemporaryDirectory() as d:
             timeout=60,
         )
         assert (p.returncode == 0) == ok, (cmd, p.stdout, p.stderr)
+        return p.stdout if ok else p.stderr
 
+    skills = Path(env["RYVZ_USER_SKILLS"])
     run("skill", "code-review")
+    assert set(p.name for p in skills.iterdir()) == {"code-review"}
     check = home / ".agents/skills/code-review"
     assert (check / "LICENSE").read_bytes() == (
         src / "upstreams/matt/LICENSE"
@@ -47,11 +50,16 @@ with tempfile.TemporaryDirectory() as d:
         src / "upstreams/matt/skills/engineering/code-review/SKILL.md"
     ).read_bytes()
     run("skill", "code-review")
+    assert not (prefix / "bin").exists()
     (check / "notes.md").write_text("mine")
     run("skill", "code-review", ok=False)
     assert (check / "notes.md").read_text() == "mine"
     run("last30days")
-    assert (prefix / "bin/last30days").is_file()
+    exe = prefix / "bin/last30days"
+    assert os.access(exe, os.X_OK)
+    exe.write_text("customized")
+    assert "launcher differs" in run("last30days", ok=False)
+    assert exe.read_text() == "customized"
     assert not (home / ".agents/skills/last30days/assets").exists()
     assert (home / ".agents/skills/last30days/scripts/last30days.py").is_file()
     for agent, path in [

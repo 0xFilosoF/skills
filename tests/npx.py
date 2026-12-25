@@ -6,6 +6,7 @@ SKILL.md files and the code-review package, preserving the publisher layout.
 
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess as sp
@@ -149,6 +150,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 "code-review",
                 "--agent",
                 "codex",
+                "--copy",
                 "-y",
             ]
             result = sp.run(
@@ -161,10 +163,10 @@ with tempfile.TemporaryDirectory() as tmp:
                 check=False,
                 timeout=90,
             )
-            assert (
-                result.returncode == 0
-                and f"Found {len(packages)} skills" in result.stdout
-            ), result.stdout
+            # GitHub Actions can force ANSI colors around the count even on a pipe.
+            output = re.sub(r"\x1b\[[0-9;]*m", "", result.stdout)
+            assert result.returncode == 0, output
+            assert f"Found {len(packages)} skills" in output, output
         finally:
             proc.terminate()
             proc.wait(timeout=10)
