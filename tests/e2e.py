@@ -323,6 +323,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert not run(bundles, "roles").strip()
     assert not json.loads(run(bundles, "bundle", "review"))["roles"]
     event = '{"hook_event_name":"UserPromptSubmit"}'
+    assert "skills\tcontext-terms" in json.loads(run(from_index, "hook", "pi", data=event))["context"]
     hint = json.loads(run(bundles, "hook", "pi", data=event))["context"]
     assert "bundle review\tcode-review, grilling" in hint
     assert "bundle onboarding\tcode-review, context-terms" in hint
@@ -505,6 +506,22 @@ with tempfile.TemporaryDirectory() as tmp:
         )
         assert original == snapshot(employee)
         print("Real openctx check, search and get passed")
+    if live:
+        # The handoff must carry the same evidence and fail closed on every rejected scope.
+        prompt = [
+            "prompt", "--role", "engineering", "--skills", "code-review",
+            "--task-file", "-", "--expect-policy", "daily-metric", "--path",
+        ]
+        goal = "Проверь DAU $(exit 1)"
+        handoff = run(employee, *prompt, path, data=goal, overrides=ctx)
+        assert all(value in handoff for value in (goal, record, file, item["text"], packet["snapshot_id"]))
+        run(employee, *prompt, moved, data=goal, overrides=ctx, ok=False)
+        for _, invalid in invalid_terms:
+            term.write_text(invalid)
+            run(employee, *prompt, path, data=goal, overrides=ctx, ok=False)
+        term.write_text(stable)
+        assert snapshot(workspace) == prior and snapshot(employee) == original
+        print("Verified handoff contents and refusal without policy coverage or trust")
     my = skill(home / ".agents/skills", "rust-style")
     mine = skill(files(employee), "company-style")
     with_local = snapshot(employee)

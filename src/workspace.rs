@@ -6,7 +6,7 @@ use {
         config::{self, Definitions, Names, Role, valid},
         lock::{self, LockFile},
         profile::{self, Profile},
-        project::ProjectManifest,
+        project::{Project, ProjectManifest},
         source::{self, Source, Tree},
     },
     anyhow::{Context, Result, bail, ensure},
@@ -32,7 +32,7 @@ pub(crate) enum Workspace {
     Publisher(Source),
     Project {
         definitions: Definitions,
-        selected_bundles: Names,
+        project: Project,
         lock: LockFile,
         profile: Profile,
     },
@@ -41,6 +41,11 @@ pub(crate) enum Workspace {
 impl Workspace {
     /// Validate team ownership before merging checkout-specific private roles.
     pub fn open() -> Result<Self> {
+        Self::load(true)
+    }
+
+    /// Shared prompts omit private profiles unless a role was explicitly requested.
+    pub fn load(include_personal: bool) -> Result<Self> {
         let path = Path::new(lock::MANIFEST);
         if !source::exists(path)? {
             ensure!(
@@ -56,7 +61,11 @@ impl Workspace {
         let project = ProjectManifest::from_table(table)?;
         let lock = LockFile::checked(&project)?;
         let mut definitions = project.definitions;
-        let profile = Profile::load()?;
+        let profile = if include_personal {
+            Profile::load()?
+        } else {
+            Profile::default()
+        };
         for (name, role) in &profile.roles {
             if !valid(name)
                 || role.description.trim().is_empty()
@@ -69,7 +78,7 @@ impl Workspace {
         }
         Ok(Self::Project {
             definitions,
-            selected_bundles: project.project.bundles,
+            project: project.project,
             lock,
             profile,
         })
@@ -98,10 +107,11 @@ impl Workspace {
             .roles
             .get(name)
             .with_context(|| format!("unknown role {name}"))?;
-        let (personal, team): (Names, Names) = definitions
-            .members(role)?
-            .into_iter()
-            .partition(|id| id.contains(':'));
+        Self::expand_skills(definitions, definitions.members(role)?)
+    }
+
+    pub fn expand_skills(definitions: &Definitions, skills: Names) -> Result<Names> {
+        let (personal, team): (Names, Names) = skills.into_iter().partition(|id| id.contains(':'));
         let mut ids = definitions.expand(&team)?;
         ids.extend(personal);
         Ok(ids)

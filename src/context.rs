@@ -2,7 +2,7 @@
 
 use {
     crate::{
-        cli::Context,
+        cli::{Context, FileScope},
         lock::{LockFile, MANIFEST},
         project::ProjectManifest,
         source,
@@ -11,7 +11,7 @@ use {
     std::{
         env,
         path::{Path, PathBuf},
-        process::Command,
+        process::{Command, Stdio},
     },
 };
 
@@ -100,4 +100,26 @@ pub(crate) fn run(query: Context) -> Result<()> {
         "openctx failed ({status}). See the diagnostic above"
     );
     Ok(())
+}
+
+/// Called only for a checked project with openctx enabled and explicit paths.
+/// Keep the user's prompt out of the child process. Do not emit partial handoffs.
+pub(crate) fn evidence(scope: FileScope) -> Result<String> {
+    let output = command(Context::Pack {
+        scope,
+        role: None,
+        task: None,
+        task_file: None,
+        require: vec![],
+        explain: true,
+        format: "md".into(),
+    })?
+    .stderr(Stdio::inherit())
+    .output()
+    .context(SETUP)?;
+    ensure!(
+        output.status.success(),
+        "openctx failed. No prompt generated"
+    );
+    Ok(String::from_utf8(output.stdout)?)
 }

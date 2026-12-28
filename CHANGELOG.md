@@ -2,6 +2,30 @@
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-29
+
+### Added
+
+- Find active roles, bundles and individual skills with `ryvz index`. Prepare
+  a local prompt from a task, role and project documents with `ryvz prompt`.
+  The entry skill can choose procedures and write a prompt from a brief.
+- Use optional openctx 0.3.0 with either workspace layout. Check evidence
+  with `ryvz context pack` or require a path policy for a prompt.
+
+### Changed
+
+- Updated skills distinguish Git drafts from reviewed decisions. Onboarding
+  now distinguishes skill restoration from a failed workspace check.
+- Preview changes to on-demand skills before updating the project lock.
+- Managed last30days installs omit upstream development scripts.
+
+### Upgrading
+
+The project manifest and lock formats are unchanged. Built-in skill contents
+have changed. Maintainers should run `ryvz preview`, review the changes,
+then run `ryvz lock` and share the matching build and lock with teammates.
+Projects using openctx can upgrade the separate tool with `./install.sh openctx`.
+
 ## [0.1.0] - 2026-12-26
 
 This first release includes 49 skills across five categories. Install individual

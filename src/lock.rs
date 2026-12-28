@@ -138,6 +138,11 @@ pub fn verified(lock: &LockFile, id: &str) -> Result<source::Tree> {
         source::embedded(id)?
     };
     if hash::tree(&files) != item.source_checksum {
+        if item.installed_checksum.is_none() {
+            bail!(
+                "on-demand skill {id} differs from ryvz.lock. Use the team's ryvz build. Maintainers can inspect changes with ryvz preview"
+            );
+        }
         bail!("drift in {id}. Review the installed files and skill source");
     }
     Ok(files)

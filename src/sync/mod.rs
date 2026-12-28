@@ -191,7 +191,7 @@ impl Plan {
         Ok(())
     }
 
-    pub fn describe(&self) -> Result<()> {
+    pub fn describe(&self, previous: Option<&LockFile>) -> Result<()> {
         if let Some(doc) = &self.manifest {
             write_line(format_args!("{doc}\nWrite {MANIFEST}"))?;
         }
@@ -202,6 +202,26 @@ impl Plan {
                 _ => "Update",
             };
             write_line(format_args!("{action} {}", change.id))?;
+        }
+        // On-demand packages have no filesystem change to show. Their bytes and
+        // owners still change what a teammate can discover after a lock update.
+        for (id, item) in &self.wanted.items {
+            if item.installed_checksum.is_some() {
+                continue;
+            }
+            let action = match previous.and_then(|lock| lock.items.get(id)) {
+                Some(old) if old == item => continue,
+                Some(old) if old.installed_checksum.is_none() => "Update",
+                _ => "Add",
+            };
+            write_line(format_args!("{action} {id} (on demand)"))?;
+        }
+        if let Some(previous) = previous {
+            for (id, item) in &previous.items {
+                if item.installed_checksum.is_none() && !self.wanted.items.contains_key(id) {
+                    write_line(format_args!("Remove {id} (on demand)"))?;
+                }
+            }
         }
         if self.new_lock.is_some() {
             write_line(format_args!("Write {LOCK}"))?;
@@ -268,13 +288,9 @@ pub fn run(mode: Mode, previous: Option<String>) -> Result<Project> {
         previous_manifest: Some(previous_manifest),
         previous_lock,
     };
-    plan.check(
-        baseline.as_ref().or(current.as_ref()),
-        trees,
-        baseline.is_some(),
-        mode == Mode::Doctor,
-    )?;
-    plan.describe()?;
+    let previous = baseline.as_ref().or(current.as_ref());
+    plan.check(previous, trees, baseline.is_some(), mode == Mode::Doctor)?;
+    plan.describe(previous)?;
     if mode == Mode::Preview {
         write_line("Preview only. No files written.")?;
         return Ok(plan.project);

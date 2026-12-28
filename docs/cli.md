@@ -79,6 +79,8 @@ Selecting `onboarding` alone leaves the openctx integration disabled.
 | --- | --- |
 | `ryvz list` | Publisher roles, bundles, grouped skills and agent IDs |
 | `ryvz categories` | Category JSON from a publisher in the current directory or the built-in skills |
+| `ryvz index` | Active role summaries plus explicitly selected bundles and individual skills with prerequisites |
+| `ryvz prompt --task "…"` | Local Markdown handoff for a session in this locked project |
 | `ryvz roles` | Active team and personal role summaries |
 | `ryvz role engineering` | JSON with referenced bundles, resolved skills, descriptions and requirements |
 | `ryvz bundles` | Named groups and direct members in the current manifest, or the built-in groups outside a project |
@@ -97,6 +99,37 @@ instructions that need scripts on disk, use a full installation. This
 includes the workspace helpers in `subagent-driven-development`. Selecting
 the skill also installs `using-git-worktrees` and `finishing-a-development-branch`.
 
+## Prepare a prompt
+
+Start with the [brief example](../examples/README.md#turn-a-brief-into-a-prompt).
+The CLI checks the project manifest and lock, then writes a Markdown prompt
+to stdout. It calls no model and saves no task history. The receiving agent
+needs the same checkout and a compatible build. With only a task, the prompt
+includes the team's index so the agent can choose by intent in any language.
+
+```sh
+ryvz index
+ryvz prompt --task "Which pricing assumptions should we test first?" --doc docs/brief.md
+printf '%s\n' "Compare two paid tiers. Preserve the Free tier." |
+  ryvz prompt --task-file - --role product --skills pricing --doc docs/brief.md
+```
+
+| Input | Effect |
+| --- | --- |
+| `--task TEXT` or `--task-file -` | Supply one nonempty task up to 64 KiB. Use stdin to keep text out of the argument list. The prompt itself contains the task. |
+| `--role ID` | Focus on a team role or explicitly select a personal one. The default prompt omits personal profiles. |
+| `--skills ID,ID` | Verify each selected procedure and its prerequisites. With a role, all must belong to it. The prompt points to `ryvz read` for the full text. |
+| `--doc FILE` | Reference an existing project-relative Markdown file. Paths are relative to the project root even from a subdirectory. Symlinks and parent traversal are refused. The CLI leaves the document in place. |
+| `--path FILE` | Name an affected file. With openctx enabled, include a packet for the supplied paths. Task text stays out of that lookup. |
+| `--expect-policy ID` | Require an enabled workspace and matching path policy. A failed lookup produces no prompt. |
+
+Repeat document, path and policy flags as needed. Check recipient access
+before sharing. The prompt can contain private text, procedure descriptions
+and complete evidence. An index is for discovery. The host still needs to
+read the relevant skills and documents and test its result. For a tailored
+prompt, ask the `ryvz` entry skill to interpret the brief, choose a role,
+add acceptance checks and return only the prompt.
+
 ## Review an update
 
 Maintainers edit `ryvz.toml`. Role and bundle definitions are a project
@@ -111,7 +144,8 @@ git diff -- ryvz.toml ryvz.lock
 ryvz doctor
 ```
 
-`preview` shows changes without writing. `lock` applies the reviewed selection
+`preview` shows changes without writing, including changes to on-demand
+skills that have no project directory. `lock` applies the reviewed selection
 and replaces the lock last. A clean package can be removed when its last owner
 goes away. `sync` keeps the lock frozen.
 
@@ -179,7 +213,8 @@ A differing TypeScript adapter needs a manual merge.
 
 `ryvz hook CLIENT` consumes a host event on stdin and returns JSON. It selects
 no skills based on prompt text. A valid `UserPromptSubmit` gets a short list
-of roles and explicitly selected project bundles. Malformed or oversized
+of roles, explicitly selected project bundles and individual skills. Over
+2,048 bytes, it points the host to `ryvz index`. Malformed or oversized
 input returns `{}`. Use the [manual checks](../examples/model-checks.md)
 to test actual host behavior.
 

@@ -13,6 +13,7 @@ mod init;
 mod lock;
 mod profile;
 mod project;
+mod prompt;
 mod runtime;
 mod source;
 mod sync;
