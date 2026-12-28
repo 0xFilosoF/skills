@@ -68,7 +68,7 @@ fn checked_file(root: &Path, rel: &str) -> Result<PathBuf> {
     Ok(p)
 }
 /// Read only tracked paths from the pinned checkout. Do not package a developer's
-/// untracked files, evaluation fixtures, or last30days promotional assets.
+/// untracked files, evaluation fixtures, or last30days development tools and assets.
 pub(crate) fn files(
     root: &Path,
     pin: &Pin,
@@ -110,6 +110,14 @@ pub(crate) fn files(
     }
     if !paths.contains_key("SKILL.md") {
         bail!("no SKILL.md for {id}");
+    }
+    // The pinned package lists its development scripts as literal paths. Keep
+    // agent metadata and all notices. Never interpret patterns or run its build.
+    if id == "last30days" && paths.contains_key(".skillignore") {
+        let ignore = git(root, &["show", &format!("HEAD:{sub}/.skillignore")])?;
+        for name in ignore.lines().filter(|line| line.starts_with("scripts/")) {
+            paths.remove(name);
+        }
     }
     // Replace only declared, tracked Markdown. Never follow native discovery links.
     for name in skill.overrides() {

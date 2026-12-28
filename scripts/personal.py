@@ -12,50 +12,14 @@ import tempfile
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
-from sources import (
-    ROOT,
-    categories,
-    external,
-    git,
-    load_skills,
-    overrides,
-    require,
-    required_skills,
-    restore,
-    root,
-    skill_sources,
-    sources,
-    tool_checkout,
-    tools,
-    validate,
-)
+import sources as publisher
+from sources import atomic, require, safe
 
 prefix = Path(os.environ["RYVZ_PREFIX"])
 home = Path.home()
 skills = Path(os.getenv("RYVZ_USER_SKILLS", str(home / ".agents/skills")))
 receipts = prefix / "share/ryvz/receipts"
 config = Path(os.getenv("XDG_CONFIG_HOME", str(home / ".config")))
-
-
-def safe(path):
-    require(
-        path.is_absolute() and ".." not in path.parts, "use absolute paths without .."
-    )
-    for p in (path, *path.parents):
-        require(not p.is_symlink(), f"refusing symlink {p}")
-
-
-def atomic(path, data, mode=0o600):
-    safe(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as out:
-        out.write(data)
-    tmp = Path(out.name)
-    try:
-        tmp.chmod(mode)
-        tmp.replace(path)
-    finally:
-        tmp.unlink(missing_ok=True)
 
 
 def json_bytes(obj):
@@ -95,27 +59,21 @@ def target_state(dest, receipt):
 
 
 def stage_skill(name, category, stage):
-    if name not in external:
-        local = ROOT / "skills" / category / name
+    if name not in publisher.external:
+        local = publisher.ROOT / "skills" / category / name
         require(not local.is_symlink() and (local / "SKILL.md").is_file(), name)
         fingerprint(local)
         shutil.copytree(local, stage)
         return "local"
 
-    key, sub = external[name]
-    pin = sources[key]
-    repo = root(key)
-    names = git("ls-tree", "-rz", "--name-only", "HEAD", "--", sub, cwd=repo).split("\0")
-    pending = overrides.get(name, set()).copy()
-    for n in filter(None, names):
-        rel = Path(n).relative_to(sub)
-        if rel.parts[0] == "evals" or (name == "last30days" and rel.parts[0] == "assets"):
-            continue
-        origin = repo / n
-        if rel.as_posix() in pending:
-            origin = ROOT / "skills" / category / name / rel
+    key, sub = publisher.external[name]
+    pin = publisher.sources[key]
+    repo = publisher.root(key)
+    for rel in sorted(publisher.tracked_files(name)):
+        origin = repo / sub / rel
+        if rel in publisher.overrides.get(name, ()):
+            origin = publisher.ROOT / "skills" / category / name / rel
             safe(origin)
-            pending.remove(rel.as_posix())
         require(
             origin.is_file() and not origin.is_symlink(),
             f"invalid file {origin}",
@@ -123,7 +81,6 @@ def stage_skill(name, category, stage):
         target = stage / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(origin, target)
-    require(not pending, f"unknown Markdown override in {name}")
     for n in pin["notices"]:
         target = stage / n
         if target.exists():
@@ -179,11 +136,11 @@ def install_binaries(*names):
         builds = []
         for name in names:
             if name == "ryvz":
-                builds.append([*cargo, ROOT])
+                builds.append([*cargo, publisher.ROOT])
                 continue
             tool = name.removesuffix("-core")
-            require(tool in tools, f"missing tool in ryvz.lock: {tool}")
-            checkout = tool_checkout(tool, sources[tool]["revision"])
+            require(tool in publisher.tools, f"missing tool in ryvz.lock: {tool}")
+            checkout = publisher.tool_checkout(tool, publisher.sources[tool]["revision"])
             repo = checkouts.enter_context(checkout)
             args = [*cargo, repo, "--bin", tool]
             if name == "rtk-core":
@@ -215,10 +172,10 @@ def launcher_payload(exe):
 
 
 def install_skills(selected, *, launcher=False, binaries=()):
-    packages = {name: group for group, ids in categories.items() for name in ids}
+    packages = {name: group for group, ids in publisher.categories.items() for name in ids}
     if selected is not None:
         require(selected in packages, "unknown skill ID")
-        needed = required_skills(selected)
+        needed = publisher.required_skills(selected)
         packages = {name: group for name, group in packages.items() if name in needed}
 
     exe = prefix / "bin/last30days"
@@ -231,7 +188,7 @@ def install_skills(selected, *, launcher=False, binaries=()):
         dest = skills / name
         receipt = receipts / (name + ".json")
         targets[name] = dest, receipt, target_state(dest, receipt)
-    restore(sorted({external[name][0] for name in packages if name in external}))
+    publisher.restore(sorted({publisher.external[name][0] for name in packages if name in publisher.external}))
 
     with staging(skills) as files, staging(receipts) as records, ExitStack() as undo:
         changed = []
@@ -280,7 +237,7 @@ def install_hook(client):
             shutil.which("agy"),
             "install the Antigravity CLI or import hooks/antigravity in the app",
         )
-        plugin = str(ROOT / "hooks/antigravity")
+        plugin = str(publisher.ROOT / "hooks/antigravity")
         os.execvp("agy", ["agy", "plugin", "install", plugin])
     json_targets = {
         "codex": Path(os.environ.get("CODEX_HOME", str(home / ".codex")))
@@ -300,7 +257,7 @@ def install_hook(client):
     if client in ts_targets:
         path = ts_targets[client]
         safe(path)
-        body = (ROOT / "hooks" / (client + ".ts")).read_bytes()
+        body = (publisher.ROOT / "hooks" / (client + ".ts")).read_bytes()
         require(
             not path.exists() or path.read_bytes() == body,
             f"existing adapter differs: {path}",
@@ -318,7 +275,7 @@ def install_hook(client):
         )
         events = doc["hooks"].setdefault("UserPromptSubmit", [])
         require(isinstance(events, list), "invalid UserPromptSubmit list")
-        event = json.loads((ROOT / "hooks" / (client + ".json")).read_text())["hooks"][
+        event = json.loads((publisher.ROOT / "hooks" / (client + ".json")).read_text())["hooks"][
             "UserPromptSubmit"
         ][0]
         if event not in events:
@@ -345,13 +302,13 @@ def main(args):
     if len(args) == 1 and args[0] in {"openctx", "rtk", "rtk-core"}:
         return install_binaries(args[0])
 
-    load_skills()
-    validate()
+    publisher.load_skills()
+    publisher.validate()
     if args == ["all"]:
         require(sys.version_info >= (3, 12), "last30days requires Python 3.12+")
         install_skills(None, launcher=True, binaries=("ryvz", "openctx", "rtk"))
     elif args == ["ryvz"]:
-        restore(skill_sources)
+        publisher.restore(publisher.skill_sources)
         install_binaries("ryvz")
     elif args == ["last30days"]:
         install_skills("last30days", launcher=True)

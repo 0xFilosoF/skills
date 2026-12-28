@@ -3,7 +3,7 @@
 import json
 import re
 import tomllib
-from itertools import combinations
+from graphlib import TopologicalSorter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,6 +17,16 @@ assert plugin["version"] == package["version"]
 
 def identifier(s):
     return len(s) <= 64 and re.fullmatch("[a-z0-9]+(-[a-z0-9]+)*", s)
+
+
+def check_links(doc, root):
+    for url in re.findall(r"\]\(([^\s)]+)\)", doc.read_text(encoding="utf-8")):
+        if url.startswith(("#", "https://", "http://", "mailto:")):
+            continue
+        dest = (doc.parent / url.partition("#")[0]).resolve()
+        assert dest.is_relative_to(root) and dest.exists(), (doc, url)
+        if root != ROOT:
+            assert dest.is_file(), (doc, url)
 
 
 cfg = tomllib.loads((ROOT / "ryvz.toml").read_text(encoding="utf-8"))
@@ -65,16 +75,8 @@ for name, entry in cfg["skills"].items():
     if "source" not in entry:
         for f in path.rglob("*"):
             assert not f.is_symlink()
-            if f.suffix != ".md":
-                continue
-            for url in re.findall(r"\]\(([^\s)]+)\)", f.read_text()):
-                if url.startswith(("#", "https://", "http://", "mailto:")):
-                    continue
-                dest = (f.parent / url.partition("#")[0]).resolve()
-                assert dest.is_file() and dest.is_relative_to(path.resolve()), (
-                    f,
-                    url,
-                )
+            if f.suffix == ".md":
+                check_links(f, path)
 plugin = json.loads((ROOT / ".claude-plugin/plugin.json").read_text())
 assert plugin["name"] == "0xfilosof-skills"
 assert plugin["skills"] == sorted(paths)
@@ -121,26 +123,8 @@ for key, needs in deps.items():
     assert key in ids and needs and set(needs) <= ids
 
 
-def closure(name, stack=()):
-    assert name not in stack, ("dependency cycle", stack, name)
-    return {name}.union(*(closure(n, stack + (name,)) for n in deps.get(name, [])))
-
-
-expanded = {k: closure(k) for k in ids}
-
-
-def resolve(chosen, extras=()):
-    members = set(extras).union(*(roles[k] for k in chosen))
-    return set().union(*(expanded[k] for k in members))
-
-
-checks = 0
-for n in range(1, len(roles) + 1 if len(roles) <= 14 else 3):
-    for selected in combinations(roles, n):
-        resolved = resolve(selected)
-        assert resolved and resolved <= ids
-        assert all(set(deps.get(s, [])) <= resolved for s in resolved)
-        checks += 1
+# The Rust project resolver exercises all role combinations and ownership.
+TopologicalSorter(deps).prepare()
 for key, bundle in cfg["bundles"].items():
     assert identifier(key) and set(bundle["skills"]) <= ids
 for group in ("product", "marketing"):
@@ -155,12 +139,15 @@ for name, group in example["bundles"].items():
     assert group == cfg["bundles"][name]
 team = tomllib.loads((ROOT / "examples/team.toml").read_text())
 profile = tomllib.loads((ROOT / "examples/personal.toml").read_text())
+team_skills = set(team["project"]["skills"]).union(*(roles[k] for k in team["roles"]))
+for bundle in team["project"]["bundles"]:
+    team_skills.update(team["bundles"][bundle]["skills"])
+for skill in reversed(list(TopologicalSorter(team["requires"]).static_order())):
+    if skill in team_skills:
+        team_skills.update(team["requires"].get(skill, []))
 for name, role in profile["roles"].items():
     assert identifier(name) and name not in team["roles"]
     assert set(role.get("bundles", [])) <= set(team["bundles"])
-    team_skills = resolve(team["roles"], team["project"]["skills"])
-    for bundle in team["project"]["bundles"]:
-        team_skills.update(resolve([], team["bundles"][bundle]["skills"]))
     assert all(
         skill in team_skills or skill.startswith(("user:", "local:"))
         for skill in role["skills"]
@@ -172,11 +159,7 @@ for doc in [
     *(ROOT / "docs").rglob("*.md"),
     *(ROOT / "examples").rglob("*.md"),
 ]:
-    for url in re.findall(r"\]\(([^\s)]+)\)", doc.read_text(encoding="utf-8")):
-        if url.startswith(("#", "https://", "http://", "mailto:")):
-            continue
-        dest = (doc.parent / url.partition("#")[0]).resolve()
-        assert dest.is_relative_to(ROOT) and dest.exists(), (doc, url)
+    check_links(doc, ROOT)
 print(
-    f"{len(ids)} skills, {len(roles)} roles, {len(agents)} agents, {len(cfg['bundles'])} bundles, {checks} role combinations"
+    f"{len(ids)} skills, {len(roles)} roles, {len(agents)} agents, {len(cfg['bundles'])} bundles"
 )

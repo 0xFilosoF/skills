@@ -57,12 +57,26 @@ def lock_text():
 def write_lock():
     data = lock_text()
     require(tomllib.loads(data) == pins, "unexpected publisher lock fields")
-    with tempfile.NamedTemporaryFile(dir=ROOT, delete=False) as out:
-        out.write(data.encode())
+    atomic(ROOT / lock, data.encode(), 0o644)
+
+
+def safe(path):
+    require(
+        path.is_absolute() and ".." not in path.parts, "use absolute paths without .."
+    )
+    for p in (path, *path.parents):
+        require(not p.is_symlink(), f"refusing symlink {p}")
+
+
+def atomic(path, data, mode=0o600):
+    safe(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as out:
+        out.write(data)
     tmp = Path(out.name)
     try:
-        tmp.chmod(0o644)
-        tmp.replace(lock)
+        tmp.chmod(mode)
+        tmp.replace(path)
     finally:
         tmp.unlink(missing_ok=True)
 
@@ -123,7 +137,7 @@ def load_skills():
             f"{name} needs a category and either both source and path or neither",
         )
         categories.setdefault(entry["category"], []).append(name)
-        if "source" in entry or "path" in entry:
+        if "source" in entry:
             external[name] = (entry["source"], entry["path"])
         if "overrides" in entry:
             files = entry["overrides"]
@@ -199,28 +213,19 @@ def validate():
     require(
         not set(skill_sources).intersection(tools), "a tool cannot be a skill source"
     )
-    modules = (
-        git(
-            "config",
-            "-f",
-            ".gitmodules",
-            "--name-only",
-            "--get-regexp",
-            r"^submodule\..*\.path$",
+    modules = []
+    if Path(".gitmodules").exists():
+        modules = git(
+            "config", "-f", ".gitmodules", "--name-only",
+            "--get-regexp", r"^submodule\..*\.path$",
         ).splitlines()
-        if Path(".gitmodules").exists()
-        else []
-    )
     require(
         sorted(modules) == [f"submodule.{k}.path" for k in skill_sources],
         "only skill sources belong in .gitmodules",
     )
-    all_ids = [i for ids in categories.values() for i in ids]
-    require(
-        len(set(all_ids)) == len(all_ids) and set(external) <= set(all_ids),
-        "duplicate or missing ID",
-    )
-    for x in list(sources) + list(categories) + all_ids:
+    # tomllib rejects duplicate keys in [skills] before grouping by category.
+    all_ids = {i for ids in categories.values() for i in ids}
+    for x in sources.keys() | categories.keys() | all_ids:
         require(
             len(x) <= 64 and re.fullmatch("[a-z0-9]+(-[a-z0-9]+)*", x),
             f"invalid id {x}",
@@ -260,40 +265,28 @@ def notice_files(k, rev, repo=None):
     }
 
 
-def prepare_tool(k, rev, repo):
-    validate_pin(k)
-    require(k in tools, "invalid tool revision")
-    require(
-        repo.is_dir() and not repo.is_symlink() and not any(repo.iterdir()),
-        "expected an empty temporary checkout",
-    )
-    git("init", "-q", "--object-format=" + object_format(rev), cwd=repo)
+def fetch_revision(k, rev, repo):
+    """Fetch one pinned object without moving an existing checkout."""
     git(
-        "fetch",
-        "-q",
-        "--depth=1",
-        "--no-tags",
-        "--no-recurse-submodules",
-        url(k),
-        rev,
-        cwd=repo,
+        "fetch", "-q", "--depth=1", "--no-tags", "--no-recurse-submodules",
+        url(k), rev, cwd=repo,
     )
-    require(
-        git("rev-parse", "FETCH_HEAD^{commit}", cwd=repo) == rev,
-        "tool revision mismatch",
-    )
-    git("checkout", "-q", "--detach", rev, cwd=repo)
-    require(
-        notice_files(k, rev, repo) == sources[k]["notices"],
-        "license change needs manual review for " + k,
-    )
+    require(git("rev-parse", "FETCH_HEAD^{commit}", cwd=repo) == rev, f"revision mismatch: {k}")
 
 
 @contextmanager
 def tool_checkout(k, rev):
+    validate_pin(k)
+    require(k in tools, "invalid tool revision")
     with tempfile.TemporaryDirectory(prefix="ryvz-tool-") as directory:
         repo = Path(directory)
-        prepare_tool(k, rev, repo)
+        git("init", "-q", "--object-format=" + object_format(rev), cwd=repo)
+        fetch_revision(k, rev, repo)
+        git("checkout", "-q", "--detach", rev, cwd=repo)
+        require(
+            notice_files(k, rev, repo) == sources[k]["notices"],
+            "license change needs manual review for " + k,
+        )
         yield repo
 
 
@@ -345,25 +338,15 @@ def fetch(k):
     )
     if (dest / ".git").exists():
         require(not git("status", "--porcelain", cwd=dest), "dirty checkout: " + k)
-    dest.parent.mkdir(exist_ok=True)
-    if not (dest / ".git").exists():
+    else:
         require(
             not dest.exists() or not list(dest.iterdir()),
             "unmanaged folder " + str(dest),
         )
-        dest.mkdir(exist_ok=True)
+        dest.mkdir(parents=True, exist_ok=True)
         git("init", "-q", "--object-format=" + object_format(rev), cwd=dest)
     if not (dest / ".git/index").exists() or git("rev-parse", "HEAD", cwd=dest) != rev:
-        git(
-            "fetch",
-            "-q",
-            "--depth=1",
-            "--no-tags",
-            "--no-recurse-submodules",
-            url(k),
-            rev,
-            cwd=dest,
-        )
+        fetch_revision(k, rev, dest)
         git("checkout", "-q", "--detach", rev, cwd=dest)
     check(k)
 
@@ -388,16 +371,8 @@ def restore(keys):
                 )
 
         git(
-            "submodule",
-            "update",
-            "--init",
-            "--jobs",
-            "4",
-            "--depth",
-            "1",
-            "--checkout",
-            "--",
-            *[str(root(k)) for k in keys],
+            "submodule", "update", "--init", "--jobs", "4", "--depth", "1",
+            "--checkout", "--", *(str(root(k)) for k in keys),
         )
         for k in keys:
             check(k)
@@ -417,21 +392,32 @@ def link(path, source, write):
         require(path.is_symlink() and os.readlink(path) == target, "wrong link " + str(path))
 
 
-def render_package(name, path, source, write, emit, available):
-    """Materialize changed Markdown for native clients and link unchanged resources."""
+def tracked_files(name):
+    """Select the pinned package once for rendering and personal installs."""
     key, sub = external[name]
     repo = root(key)
     require((repo / ".git").exists(), f"missing {key}. Run ./install.sh sources {key}")
-    names = git("ls-tree", "-rz", "--name-only", "HEAD", "--", sub, cwd=repo)
-    files = set(filter(None, names.split("\0")))
-    require(all(f"{sub}/{rel}" in files for rel in overrides[name]), f"missing upstream file in {name}")
+    names = git("ls-tree", "-rz", "--name-only", f"HEAD:{sub}", cwd=repo)
+    files = {rel for rel in names.split("\0") if rel and not rel.startswith("evals/")}
+    if name == "last30days":
+        files = {rel for rel in files if not rel.startswith("assets/")}
+        if ".skillignore" in files:
+            ignored = git("show", f"HEAD:{sub}/.skillignore", cwd=repo).splitlines()
+            files.difference_update(p for p in ignored if p.startswith("scripts/"))
+    require(
+        "SKILL.md" in files and overrides.get(name, set()) <= files,
+        f"missing upstream file in {name}",
+    )
+    return files
+
+
+def render_package(name, path, source, write, emit, available):
+    """Materialize changed Markdown for native clients and link unchanged resources."""
+    key, _ = external[name]
+    repo = root(key)
     links = set()
-    for file in files:
-        rel = Path(file).relative_to(sub)
-        if rel.parts[0] == "evals":
-            continue
-        if rel.as_posix() in overrides[name]:
-            continue
+    for file in tracked_files(name) - overrides[name]:
+        rel = Path(file)
         # Link whole subdirectories unless they contain a local override.
         for i in range(1, len(rel.parts) + 1):
             part = Path(*rel.parts[:i])
@@ -554,16 +540,7 @@ def bump(keys, apply):
             with tool_checkout(k, sha):
                 changes[k] = sha
             continue
-        git(
-            "fetch",
-            "-q",
-            "--depth=1",
-            "--no-tags",
-            "--no-recurse-submodules",
-            url(k),
-            sha,
-            cwd=repo,
-        )
+        fetch_revision(k, sha, repo)
         require(
             notice_files(k, sha) == sources[k]["notices"],
             "license change needs manual review for " + k,
@@ -630,25 +607,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "action",
-        choices=[
-            "fetch",
-            "check",
-            "render",
-            "outdated",
-            "update",
-            "prepare-tool",
-            "record",
-        ],
+        choices=["fetch", "check", "render", "outdated", "update", "record"],
     )
     parser.add_argument("keys", nargs="*")
     args = parser.parse_args()
-    if args.action == "prepare-tool":
-        require(
-            len(args.keys) == 2 and args.keys[0] in tools,
-            "expected a locked tool and temporary directory",
-        )
-        key, folder = args.keys
-        return prepare_tool(key, sources[key]["revision"], Path(folder))
     load_skills()
     if args.action == "record":
         require(len(args.keys) == 1, "record requires one skill source")
