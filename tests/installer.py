@@ -7,6 +7,7 @@ import tempfile
 from pathlib import Path
 
 src = Path(__file__).resolve().parents[1]
+ryvz = Path(os.environ.get("RYVZ_BIN", src / "target/debug/ryvz")).resolve()
 with tempfile.TemporaryDirectory() as d:
     home = Path(d)
     prefix = home / "prefix"
@@ -19,11 +20,7 @@ with tempfile.TemporaryDirectory() as d:
         CODEX_HOME=str(home / ".codex"),
         CLAUDE_CONFIG_DIR=str(home / ".claude"),
         PI_CODING_AGENT_DIR=str(home / ".pi/agent"),
-        PATH=str(
-            Path(os.environ.get("RYVZ_BIN", src / "target/debug/ryvz")).resolve().parent
-        )
-        + os.pathsep
-        + os.environ["PATH"],
+        PATH=str(ryvz.parent) + os.pathsep + os.environ["PATH"],
     )
 
     def run(*cmd, ok=True):
@@ -41,7 +38,7 @@ with tempfile.TemporaryDirectory() as d:
 
     skills = Path(env["RYVZ_USER_SKILLS"])
     run("skill", "code-review")
-    assert set(p.name for p in skills.iterdir()) == {"code-review"}
+    assert {p.name for p in skills.iterdir()} == {"code-review"}
     check = home / ".agents/skills/code-review"
     assert (check / "LICENSE").read_bytes() == (
         src / "upstreams/matt/LICENSE"
@@ -93,8 +90,22 @@ with tempfile.TemporaryDirectory() as d:
     exe.write_text("customized")
     assert "launcher differs" in run("last30days", ok=False)
     assert exe.read_text() == "customized"
-    assert not (home / ".agents/skills/last30days/assets").exists()
-    assert (home / ".agents/skills/last30days/scripts/last30days.py").is_file()
+    # Both installers must ship the same runtime from the pinned research package.
+    research = skills / "last30days"
+    assert not (research / "assets").exists()
+    assert (research / "scripts/last30days.py").is_file()
+    assert (research / "scripts/lib/vendor").is_dir()
+    for path in (research / ".skillignore").read_text().splitlines():
+        if path.startswith("scripts/"):
+            assert not (research / path).exists(), path
+    app = home / "application"
+    app.mkdir()
+    sp.run([ryvz, "init", "--skills", "last30days"], cwd=app, env=env, check=True)
+
+    def contents(folder):
+        return {p.relative_to(folder): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+
+    assert contents(research) == contents(app / ".agents/skills/last30days")
     for agent, path in [
         ("codex", home / ".codex/hooks.json"),
         ("claude-code", home / ".claude/settings.json"),

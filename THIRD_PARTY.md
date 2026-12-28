@@ -25,6 +25,9 @@ The source archive contains local adaptations, links and pins. The compiled exec
 selected files and notices. Installation retains package-local notices and
 adds repository notices, using `UPSTREAM-` if a name is taken. Top-level
 evaluation directories and the promotional assets in last30days are excluded.
+The CLI and personal installer also omit the literal development scripts under
+`scripts/` listed in its [pinned .skillignore](https://github.com/mvanhorn/last30days-skill/blob/d95277f2d684b4004383158cd71772e82dfd5cdb/skills/last30days/.skillignore).
+Runtime scripts, agent metadata and nested notices stay in the package.
 
 ## Local adaptations
 

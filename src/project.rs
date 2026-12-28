@@ -123,6 +123,43 @@ mod tests {
     use super::*;
 
     #[test]
+    fn combining_published_roles_preserves_each_skills_owners() -> Result<()> {
+        let publisher = Publisher::from_table(config::document(include_str!("../ryvz.toml"))?)?;
+        let project = Project {
+            source: "builtin".into(),
+            agents: Names::from(["codex".into()]),
+            bundles: Names::new(),
+            skills: Names::new(),
+            openctx: false,
+            minimal: true,
+        };
+        let roles: Vec<_> = publisher.definitions.roles.keys().cloned().collect();
+        let select = |names| ProjectManifest::select(&publisher, names, project.clone())?.claims();
+        let full = select(roles.iter().cloned().collect())?;
+        assert!(full.keys().eq(publisher.skills.keys()));
+        for mask in 1..1usize << roles.len() {
+            let selected: Names = roles
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| mask & (1 << i) != 0)
+                .map(|(_, name)| name.clone())
+                .collect();
+            let mut expected = full.clone();
+            expected.retain(|_, owners| {
+                owners.retain(|owner| {
+                    owner == "entry"
+                        || owner
+                            .strip_prefix("role:")
+                            .is_some_and(|id| selected.contains(id))
+                });
+                !owners.is_empty()
+            });
+            assert_eq!(select(selected)?, expected, "role mask {mask}");
+        }
+        Ok(())
+    }
+
+    #[test]
     fn dependencies_preserve_all_owners() -> Result<()> {
         let config = ProjectManifest::parse(
             r#"schema = 2
