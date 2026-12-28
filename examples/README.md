@@ -107,20 +107,25 @@ a team bundle and their own `user:rust-style` skill. See
 
 Run `ryvz tools` to check for openctx. If needed, build it with
 `./install.sh openctx` from the skills repository. The included
-[workspace](openctx/openctx.toml) has one definition for the dashboard.
+[workspace](openctx/.openctx/config.toml) has a synthetic human review and a
+`daily-metric` policy covering files under `src/metrics/`.
 
 ```sh
 (
   set -e
   export RYVZ_OPENCTX_ROOT="$PWD/examples/openctx"
   cd "$(mktemp -d)"
-  ryvz init --openctx
+  ryvz init --roles engineering --openctx
   ryvz onboard
   ryvz context search "active user"
   ryvz context get local:terms/active-user
+  ryvz context pack --path src/metrics/daily.mjs --expect-policy daily-metric --explain
 )
 ```
 
-According to the [example definition](openctx/knowledge/terms/active-user.md),
+According to the [example definition](openctx/.openctx/knowledge/terms/active-user.md),
 signing in alone does not count. A user who edits three documents on the
-same day counts once. Try these [host checks](model-checks.md) with an agent.
+same UTC day counts once. The sample path selects evidence without creating
+an application file. Change it to `src/moved/daily.mjs` and keep
+`--expect-policy daily-metric`. The lookup must fail with no output on stdout.
+Try these [host checks](model-checks.md) with an agent.

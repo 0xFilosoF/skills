@@ -22,7 +22,7 @@ Follow applicable project and environment instructions. Use the project's availa
 
 ## 2. Establish what is missing
 
-For project terms and decisions, use the authorized openctx workspace. Run `openctx search "<term>" --explain` then `openctx get <record-id>`. With ryvz integration enabled, use `ryvz context search "<term>"` and `ryvz context get <record-id>` to respect the configured workspace. When openctx is missing or unconfigured, use the existing project knowledge base. Cite the applicable record or file and distinguish approved decisions from drafts.
+For project terms and decisions, use `ryvz context search "<term>"` and `ryvz context get <record-id>` when enabled. Standalone, use `openctx -C <root>` with `search "<term>" --explain` and `get <record-id>` at the authorized root containing `.openctx/config.toml` or legacy `openctx.toml`. Without openctx use the existing project knowledge base. Cite sources. Git drafts need review. Check [path-specific rules](references/discovery.md) before editing.
 
 Read relevant prior decisions and inspect actual behavior before designing a change. Follow the path from the user or caller to the owner of the data and back. Check for equivalent behavior, configuration, partial support and pending work. For conflicting evidence or several requested outcomes, use [the discovery guide](references/discovery.md).
 

@@ -26,7 +26,7 @@ pub(super) fn show() -> Result<()> {
     for (name, purpose) in [
         (
             "openctx",
-            "Query project knowledge with ryvz context. Check it with ryvz onboard.",
+            "Use openctx 0.3.0 with ryvz context. Verify the workspace with ryvz context check.",
         ),
         ("rtk", "Filter command output with RTK's own agent hooks."),
     ] {

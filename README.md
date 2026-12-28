@@ -51,10 +51,10 @@ release note or a draft that needs a clearer voice, try
 npx skills add 0xFilosoF/skills --skill writing-clearly-and-concisely --agent codex --copy -y
 ```
 
-Engineering, Product and Marketing skills look up agreed facts in an existing
-[openctx](https://github.com/0xFilosoF/openctx) workspace when available.
-Otherwise they use the project's knowledge base. No separate glossary,
-marketing profile or tracker setup is required.
+Engineering, Product and Marketing skills reuse the project's documentation.
+An optional [openctx 0.3.0](https://github.com/0xFilosoF/openctx/releases/tag/v0.3.0)
+workspace can supply reviewed definitions and mandatory rules for affected files.
+No separate glossary, marketing profile or tracker setup is required.
 
 The native picker installs exactly what you select. Choose these skills
 together when you need the full workflow.

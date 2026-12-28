@@ -15,6 +15,78 @@ use {
     },
 };
 
+// Pin discovery to this root even when it is nested inside another workspace.
+// openctx owns the config format, bundle roots, trust checks and path matching.
+fn config(root: &Path) -> Result<&'static str> {
+    const MANAGED: &str = ".openctx/config.toml";
+    const LEGACY: &str = "openctx.toml";
+    ensure!(root.is_absolute(), "use an absolute RYVZ_OPENCTX_ROOT");
+    let managed = source::exists(&root.join(".openctx"))? && source::exists(&root.join(MANAGED))?;
+    let file = match (managed, source::exists(&root.join(LEGACY))?) {
+        (true, false) => MANAGED,
+        (false, true) => LEGACY,
+        (true, true) => {
+            bail!("found both {MANAGED} and {LEGACY}. Keep one workspace configuration")
+        }
+        (false, false) => bail!(
+            "missing {MANAGED} or {LEGACY} at {}. Point RYVZ_OPENCTX_ROOT at an existing workspace",
+            root.display()
+        ),
+    };
+    ensure!(root.join(file).is_file(), "expected a file at {file}");
+    Ok(file)
+}
+
+fn command(query: Context) -> Result<Command> {
+    let root = env::var_os("RYVZ_OPENCTX_ROOT")
+        .map(PathBuf::from)
+        .unwrap_or(env::current_dir()?);
+    let mut command = Command::new("openctx");
+    command
+        .arg("-C")
+        .arg(&root)
+        .args(["--config", config(&root)?]);
+    match query {
+        Context::Check => command.args(["check", "--strict"]),
+        Context::Search { term } if !term.trim().is_empty() => {
+            command.args(["search", "--explain", "--", &term])
+        }
+        Context::Get { id } if !id.trim().is_empty() => command.args(["get", "--", &id]),
+        Context::Pack {
+            task,
+            task_file,
+            scope,
+            role,
+            require,
+            explain,
+            format,
+        } => {
+            command.args(["pack", "--format", &format]);
+            if explain {
+                command.arg("--explain");
+            }
+            for (flag, values) in [
+                ("--task", task.as_slice()),
+                ("--task-file", task_file.as_slice()),
+                ("--role", role.as_slice()),
+                ("--path", scope.path.as_slice()),
+                ("--require", require.as_slice()),
+                ("--expect-policy", scope.expect_policy.as_slice()),
+            ] {
+                for value in values {
+                    ensure!(!value.trim().is_empty(), "empty value for {flag}");
+                    command.arg(format!("{flag}={value}"));
+                }
+            }
+            &mut command
+        }
+        _ => bail!("supply a non-empty term or ID"),
+    };
+    Ok(command)
+}
+
+const SETUP: &str = "cannot run openctx. Check PATH and see `ryvz tools` for setup";
+
 pub(crate) fn run(query: Context) -> Result<()> {
     let manifest = ProjectManifest::parse(&source::text(Path::new(MANIFEST))?)?;
     LockFile::checked(&manifest)?;
@@ -22,29 +94,10 @@ pub(crate) fn run(query: Context) -> Result<()> {
         manifest.project.openctx,
         "enable project.openctx in ryvz.toml and review ryvz lock first"
     );
-    let root = env::var_os("RYVZ_OPENCTX_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or(env::current_dir()?);
-    ensure!(
-        root.is_absolute() && root.join("openctx.toml").is_file(),
-        "missing openctx.toml. Point RYVZ_OPENCTX_ROOT at an existing workspace"
-    );
-    let mut command = Command::new("openctx");
-    command.arg("-C").arg(&root);
-    match query {
-        Context::Check => command.args(["check", "--strict"]),
-        Context::Search { term } if !term.trim().is_empty() => {
-            command.args(["search", &term, "--explain"])
-        }
-        Context::Get { id } if !id.trim().is_empty() => command.args(["get", &id]),
-        _ => bail!("supply a non-empty term or ID"),
-    };
-    let status = command
-        .status()
-        .context("cannot run openctx. Check PATH and see `ryvz tools` for setup")?;
+    let status = command(query)?.status().context(SETUP)?;
     ensure!(
         status.success(),
-        "openctx failed. Verify your workspace and access"
+        "openctx failed ({status}). See the diagnostic above"
     );
     Ok(())
 }

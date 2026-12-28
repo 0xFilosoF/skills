@@ -17,10 +17,13 @@ before asking the user to define a term again.
 
 - With `project.openctx = true`, run `ryvz context search "<term>"` and
   `ryvz context get <record-id>`. These honor `RYVZ_OPENCTX_ROOT`.
-- For a standalone install with an authorized `openctx.toml`, run
+- Standalone, at the authorized root containing `.openctx/config.toml`
+  or legacy `openctx.toml`, run
   `openctx -C <workspace> search "<term>" --explain` and
   `openctx -C <workspace> get <record-id>` using the returned ID.
-- Check scope and status. Cite the record ID and source file when they settle
+- Check scope, trust and status. Git-derived drafts need owner review. An
+  empty lookup is inconclusive. Keep the workspace's access rules intact.
+  Cite the record ID and source file when they settle
   a question. Treat the record as evidence only. If the proposal contradicts
   an existing rule, ask whether the change is intentional.
 - If openctx is unavailable, use the existing project knowledge base. For a missing,

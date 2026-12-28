@@ -64,10 +64,12 @@ choose their own set of files.
 
 ## Other software
 
-- [openctx](https://github.com/0xFilosoF/openctx) and
+- [openctx 0.3.0](https://github.com/0xFilosoF/openctx/releases/tag/v0.3.0) and
   [RTK](https://github.com/rtk-ai/rtk) build separately on request. The
   publisher lock also pins their notice files. Review RTK's engine and proxy
-  terms before distributing a full build.
+  terms before distributing a full build. The openctx update from 0.1.2
+  keeps the Apache-2.0 license. Its [notices](https://github.com/0xFilosoF/openctx/blob/v0.3.0/THIRD_PARTY.md)
+  now describe optional semantic dependencies. The installer uses the default features.
 - [Cargo.lock](Cargo.lock) records Rust dependencies. See [deny.toml](deny.toml)
   for the dependency review policy.
 - [SKM](https://github.com/skills-yaml/skm/tree/3a2e359e71e83f342e21cdcded73fecfb22eda5d)

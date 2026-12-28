@@ -12,10 +12,11 @@ When editing, preserve the author's intent and change only what helps.
 ## Establish the facts
 
 Use the supplied text and brief. When a project claim, term or voice rule
-needs checking, consult the authorized openctx workspace with
-`openctx search "<term>" --explain` and `openctx get <record-id>`. With
-ryvz integration enabled, use `ryvz context search` and `ryvz context get`.
-If openctx is unavailable, use the existing project knowledge base.
+needs checking, use `ryvz context search "<term>"` and `ryvz context get <record-id>`
+when enabled. Standalone, run `openctx search "<term>" --explain` and
+`openctx get <record-id>` from the authorized root with `.openctx/config.toml`
+or legacy `openctx.toml`. Otherwise use the existing project knowledge base.
+Verify audience, status and source. Never turn draft evidence into a promise.
 Flag material gaps. Leave source records unchanged during a writing task.
 
 ## Draft and edit

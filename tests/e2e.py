@@ -36,6 +36,10 @@ def run(cwd, *args, ok=True, data=None, overrides=None):
         result.stdout,
         result.stderr,
     )
+    if not ok and args[0] != "onboard":
+        assert not result.stdout, (args, result.stdout)
+    if not ok and args[0] == "onboard":
+        assert "Ready:" not in result.stdout, result.stdout
     checks += 1
     return result.stdout if ok else result.stderr
 
@@ -410,13 +414,42 @@ with tempfile.TemporaryDirectory() as tmp:
     for filename in ["ryvz.toml", "ryvz.lock"]:
         shutil.copy(team / filename, employee)
     # A missing knowledge checkout fails visibly. Skill restore still succeeded.
-    assert "openctx.toml" in run(employee, "onboard", ok=False)
+    failure = run(employee, "onboard", ok=False)
+    assert ".openctx/config.toml" in failure and "openctx.toml" in failure
+    assert "Skills restored" in failure
     assert snapshot(employee) == original
     example = {"RYVZ_OPENCTX_ROOT": str(root / "examples/openctx")}
+    assert "absolute" in run(
+        employee, "context", ok=False, overrides={"RYVZ_OPENCTX_ROOT": "."}
+    )
+    assert "enable project.openctx" in run(single, "context", ok=False, overrides=example)
     assert "ryvz tools" in run(
         employee, "context", "check", overrides={**example, **isolated}, ok=False
     )
-    if "RYVZ_TEST_CONTEXT" in os.environ:
+    # Never choose between conflicting workspaces or discover a parent on a miss.
+    workspace = directory("project with spaces")
+    shutil.copytree(root / "examples/openctx", workspace, dirs_exist_ok=True)
+    child = workspace / "other"
+    child.mkdir()
+    ctx = {"RYVZ_OPENCTX_ROOT": str(workspace)}
+    assert "missing" in run(
+        employee, "context", ok=False, overrides={"RYVZ_OPENCTX_ROOT": str(child)}
+    )
+    config = workspace / ".openctx/config.toml"
+    legacy = workspace / "openctx.toml"
+    legacy.write_text(config.read_text().replace(".openctx/knowledge", "knowledge"))
+    assert "both" in run(employee, "context", ok=False, overrides=ctx)
+    if live := os.environ.get("RYVZ_TEST_CONTEXT"):
+        # A legacy workspace under an override and an in-project managed workspace.
+        managed = workspace / ".openctx"
+        managed.rename(employee / ".openctx")
+        run(files(employee), "context", "check")
+        (employee / ".openctx/knowledge").rename(workspace / "knowledge")
+        run(employee, "onboard", overrides=ctx)
+        legacy.unlink()
+        (employee / ".openctx").rename(managed)
+        (workspace / "knowledge").rename(managed / "knowledge")
+        prior = snapshot(workspace)
         run(employee, "onboard", overrides=example)
         assert "local:terms/active-user" in run(
             employee, "context", "search", "active user", overrides=example
@@ -424,13 +457,51 @@ with tempfile.TemporaryDirectory() as tmp:
         assert "Signing in alone does not count" in run(
             employee, "context", "get", "local:terms/active-user", overrides=example
         )
-        ctx = {"RYVZ_OPENCTX_ROOT": os.environ["RYVZ_TEST_CONTEXT"]}
+        record = "local:terms/active-user"
+        file = ".openctx/knowledge/terms/active-user.md"
+        path = "src/metrics/daily.mjs"
+        query = ["context", "pack", "--format", "json", "--explain"]
+        pack = [*query, "--expect-policy", "daily-metric"]
+        packet = json.loads(run(
+            files(employee), *pack, "--path", path, "--role", "reviewer",
+            "--task-file", "-", data="Check DAU", overrides=ctx,
+        ))
+        assert packet["outcome"] == "ok" and packet["role"] == "reviewer"
+        assert packet["requirements"]["matches"] == {"daily-metric": [path]}
+        item, = packet["items"]
+        assert item["id"] == record and item["file"] == file and item["required"]
+        assert item["trust"] == "human-reviewed" and not item["excerpt"]
+        assert item["text"] == (workspace / file).read_text().split("---\n", 2)[2].strip()
+        moved = "src/moved/daily.mjs"
+        # A hit by name cannot prove the policy still applies after moving a file.
+        explicit = ["--path", moved, "--require", record]
+        forced = json.loads(run(employee, *query, *explicit, overrides=ctx))
+        assert forced["items"][0]["id"] == record and not forced.get("requirements")
+        assert "daily-metric" in run(employee, *pack, *explicit, overrides=ctx, ok=False)
+        assert snapshot(workspace) == prior and snapshot(employee) == original
+        term = workspace / file
+        stable = term.read_text()
+        invalid_terms = [
+            ("draft", stable.replace("type: Term", "type: Term\nstatus: draft")),
+            ("trust", re.sub(r"(?ms)^verified:.*?(?=^title:)", "", stable)),
+        ]
+        for reason, invalid in invalid_terms:
+            term.write_text(invalid)
+            run(employee, "onboard", overrides=ctx, ok=False)
+            error = run(employee, *pack, "--path", path, overrides=ctx, ok=False)
+            assert "REQUIRED_UNAVAILABLE" in error and f"({reason})" in error
+        term.write_text(stable)
         run(employee, "onboard", overrides=ctx)
+        assert snapshot(workspace) == prior and snapshot(employee) == original
+        print("Real openctx onboarding, policy delivery, move, draft and trust checks passed")
+    if live and live != "1":
+        delivery = {"RYVZ_OPENCTX_ROOT": live}
+        run(employee, "onboard", overrides=delivery)
         assert "local:rules/retry" in run(
-            employee, "context", "search", "retry", overrides=ctx
+            employee, "context", "search", "retry", overrides=delivery
         )
         assert "original event ID" in run(
-            employee, "context", "get", "local:rules/retry", overrides=ctx
+            employee, "context", "get", "local:rules/retry", overrides=delivery
         )
         assert original == snapshot(employee)
         print("Real openctx check, search and get passed")

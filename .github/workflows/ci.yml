@@ -46,7 +46,17 @@ jobs:
           package-manager-cache: false
       - run: ./install.sh sources
       - run: shellcheck install.sh scripts/*.sh
+      - name: Build the locked openctx for workspace and policy checks
+        env:
+          RYVZ_PREFIX: ${{ runner.temp }}/ryvz-tools
+          CARGO_PROFILE_RELEASE_LTO: 'false'
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+        run: |
+          ./install.sh openctx
+          echo "$RYVZ_PREFIX/bin" >> "$GITHUB_PATH"
       - run: scripts/verify.sh
+        env:
+          RYVZ_TEST_CONTEXT: '1'
       - name: Verify native discovery using a local Git mirror
         env:
           DISABLE_TELEMETRY: '1'
