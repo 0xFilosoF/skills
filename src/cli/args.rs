@@ -74,7 +74,7 @@ pub(crate) enum Action {
         #[command(subcommand)]
         command: Option<Context>,
     },
-    /// Respond to a host event on stdin with roles and selected bundles.
+    /// Respond to a host event on stdin with the active index.
     Hook {
         #[arg(value_parser = CLIENTS)]
         client: String,
@@ -92,6 +92,16 @@ pub(crate) enum Action {
         #[arg(long)]
         role: String,
     },
+}
+
+#[derive(Args)]
+pub(crate) struct FileScope {
+    /// Exact workspace-relative file. Repeatable.
+    #[arg(long, value_name = "FILE")]
+    pub path: Vec<String>,
+    /// Fail unless the named openctx policy matches at least one path. Repeatable.
+    #[arg(long, value_name = "ID", requires = "path")]
+    pub expect_policy: Vec<String>,
 }
 
 #[derive(Args, Default)]
@@ -159,6 +169,30 @@ pub(crate) enum Context {
     Search { term: String },
     /// Read one record by its qualified ID.
     Get { id: String },
+    /// Fetch evidence for a task or exact workspace-relative files with openctx 0.3.
+    #[command(group(clap::ArgGroup::new("scope").args(["task", "task_file", "path"]).multiple(true).required(true)))]
+    Pack {
+        /// Describe the task. Use --task-file - for private text on stdin.
+        #[arg(long, conflicts_with = "task_file")]
+        task: Option<String>,
+        /// Read the task from stdin only.
+        #[arg(long, value_parser = ["-"])]
+        task_file: Option<String>,
+        #[command(flatten)]
+        scope: FileScope,
+        /// Boost evidence relevant to this role.
+        #[arg(long)]
+        role: Option<String>,
+        /// Require a qualified record and its prerequisites. Repeatable.
+        #[arg(long, value_name = "ID")]
+        require: Vec<String>,
+        /// Include matched paths and the origins of requirements.
+        #[arg(long)]
+        explain: bool,
+        /// Return the original openctx Markdown or JSON packet.
+        #[arg(long, value_parser = ["md", "json"], default_value = "md")]
+        format: String,
+    },
 }
 
 fn id(value: &str) -> Result<String, String> {
@@ -204,6 +238,20 @@ mod tests {
             vec!["ryvz", "init", "--skills", "user:private"],
             vec!["ryvz", "plan", "--roles", "engineering,"],
             vec!["ryvz", "list", "--minimal"],
+            vec!["ryvz", "context", "pack"],
+            vec!["ryvz", "context", "pack", "--task-file", "local.md"],
+            vec!["ryvz", "context", "pack", "--task", "a", "--task-file", "-"],
+            vec![
+                "ryvz",
+                "context",
+                "pack",
+                "--task",
+                "a",
+                "--expect-policy",
+                "b",
+            ],
+            vec!["ryvz", "context", "pack", "--path", "a", "--allow-drafts"],
+            vec!["ryvz", "context", "pack", "--path", "a", "--bundle", "b"],
         ] {
             assert!(Cli::try_parse_from(&args).is_err(), "{args:?}");
         }

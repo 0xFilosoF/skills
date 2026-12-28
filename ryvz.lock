@@ -30,10 +30,10 @@ revision = "688f28b1fffc493a91d0d92f4a41ec1a8a853194"
 
 [sources.openctx]
 repository = "0xFilosoF/openctx"
-revision = "f84c58adce256b8655de96aebf78195827c746be"
+revision = "3ca8e45ffcffbf2f5c628bc817c0884616650ec8"
 [sources.openctx.notices]
 "LICENSE" = "8ada45cd9f843acf64e4722ae262c622a2b3b3007c7310ef36ac1061a30f6adb"
-"THIRD_PARTY.md" = "ee7dbd41f8f5d62d7b8cfb7b09c989bc2648027a6c944c1c8f87c3fdaea19220"
+"THIRD_PARTY.md" = "bdeeb0454bf3865f4f328bd25ad30d86fee07c8f5edc823584774fb806ffc4c2"
 
 [sources.pm]
 repository = "phuryn/pm-skills"

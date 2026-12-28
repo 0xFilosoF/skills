@@ -226,7 +226,7 @@ impl Plan {
             .filter(|v| v.installed_checksum.is_some())
             .count();
         write_line(format_args!(
-            "Ready: {count} installed, {} on demand, {} file trees changed.",
+            "Skills: {count} installed, {} on demand, {} file trees changed.",
             self.wanted.items.len() - count,
             self.changes.len()
         ))?;

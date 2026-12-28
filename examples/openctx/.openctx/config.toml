@@ -1,0 +1,11 @@
+schema = 1
+
+[[bundles]]
+alias = "local"
+root = ".openctx/knowledge"
+
+[[policies]]
+id = "daily-metric"
+paths = ["src/metrics/**"]
+require = ["local:terms/active-user"]
+min_trust = "human-reviewed"

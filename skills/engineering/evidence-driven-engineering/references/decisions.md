@@ -4,7 +4,7 @@ Write a durable record when a choice is costly to reverse, changes a business ru
 
 ## Use the local convention
 
-When an approved change belongs in openctx, update its owning Markdown record. Preserve the metadata, status and links, run `openctx check --strict` and verify the record by ID. If openctx is missing or unconfigured, use the project's existing knowledge base and its review process. Keep a single authoritative record. Link to evidence and keep raw measurements, working notes and drafts separate.
+When an approved change belongs in openctx, update its owning Markdown record. Preserve links and unrelated metadata. Remove outdated verification on changed claims and leave approval to the owner. Run `ryvz context check` or `openctx -C <root> check --strict`. Verify ordinary delivery for an affected file after approval. Without openctx use the project's existing knowledge base and its review process. Keep a single authoritative record. Link to evidence and keep raw measurements, working notes and drafts separate.
 
 Find the relevant existing record before creating one. Follow the project's own location, metadata, approval process and history policy. If the project has no convention, use the compact structure below in the agreed deliverable. Avoid creating a documentation system as a side effect.
 
