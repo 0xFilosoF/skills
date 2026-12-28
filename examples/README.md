@@ -4,6 +4,37 @@ Start each example in the root of the skills repository after
 [installing ryvz](../README.md#experimental-cli). Each block uses a temporary
 directory and leaves your shell in the original checkout.
 
+## Turn a brief into a prompt
+
+The [pricing brief](pricing-brief.md) fixes the billing unit but leaves
+two features undecided. Try a role-based handoff without openctx.
+
+```sh
+(
+  set -e
+  project=$(mktemp -d)
+  mkdir "$project/docs"
+  cp examples/pricing-brief.md "$project/docs/brief.md"
+  cd "$project"
+  ryvz init --minimal --roles product,marketing,engineering
+  ryvz index
+  ryvz prompt --task "Propose two paid tiers and a way to test the split." \
+    --doc docs/brief.md
+  ryvz prompt --role product --skills pricing --doc docs/brief.md \
+    --task "Compare grouping the features together and apart. Recommend one split and a test. Keep the billing unit and Free unchanged."
+)
+```
+
+The first prompt lets the receiving agent choose a role. The second points
+at `ryvz read pricing`. Both reference the brief in the same project.
+Review the output before handing it to another session.
+
+For automatic selection, open the project in an agent with the entry skill.
+Ask “Use docs/brief.md to write a prompt for the next session to propose
+tiers. Choose the role and instructions yourself. Return only the prompt.”
+Check that it preserves monthly billing per workspace, leaves Free alone
+and treats the discount as unapproved. No prices have been validated.
+
 ## Review a pull request
 
 Use the `review` bundle for code review and design questions. This example
@@ -85,13 +116,19 @@ The unused definition can stay in the manifest.
 
 The `engineering` role brings in `review`. This team also selects `onboarding`
 and enables openctx. The resulting manifest matches [team.toml](team.toml).
+The prompt requires openctx 0.3.0 and includes the example rule for
+the counter. Review it before passing it on.
 
 ```sh
 (
   set -e
+  export RYVZ_OPENCTX_ROOT="$PWD/examples/openctx"
   cd "$(mktemp -d)"
   ryvz init --roles engineering --bundles onboarding \
     --agents codex,claude-code,opencode,pi --openctx
+  ryvz prompt --role engineering --skills code-review \
+    --task "Review daily active users. Check sign-in alone and repeat edits." \
+    --path src/metrics/daily.mjs --expect-policy daily-metric
   ryvz role engineering
   ryvz why code-review
   ryvz doctor

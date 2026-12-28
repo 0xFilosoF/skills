@@ -1,7 +1,8 @@
 # skills
 
 A collection of agent skills for code review, design discussions, product
-discovery, marketing, delivery and research. Pick the skills you need and use them in your agent.
+discovery, marketing, delivery and research. Pick one skill or use **ryvz**
+to give a team a common set of roles, procedures and prompts.
 
 [Quick start](#quick-start) · [Available skills](#available-skills) · [Install for your user](#install-for-your-user) · [Experimental CLI](#experimental-cli) · [Contributing](CONTRIBUTING.md)
 
@@ -112,9 +113,15 @@ separate. Run `./install.sh help` for individual installs and see the
 
 ## Experimental CLI
 
-> **Work in progress.** `ryvz` is an experiment in sharing a team's skill
-> selection through Git. Try it in a disposable project. Commands and file
-> formats may change.
+> **Work in progress.** `ryvz` lets teams share how an agent should approach
+> a task. Try it in a disposable project. Commands and file formats may change.
+
+Start with an outcome. For example, ask your agent to **prepare a prompt for
+the next session to propose pricing tiers from a product brief**. The entry
+skill helps it choose the product role and the pricing procedure, read the
+brief and preserve constraints. The CLI can assemble the handoff locally.
+The [worked example](examples/README.md#turn-a-brief-into-a-prompt) works
+with ordinary Markdown and no openctx installation.
 
 A **bundle** groups skills. A **role** describes when the agent might use
 them. The `engineering` role includes the `review` bundle, `grill-me` and
@@ -140,9 +147,15 @@ For scripts, try `ryvz plan --bundles review` in a fresh directory, then
 
 Commit `ryvz.toml` and `ryvz.lock` together. Teammates with the same build
 run `ryvz onboard` to restore the project's `.agents/skills/` directory.
+Use `ryvz index` to see the project's roles, selected bundles and individual
+skills. `ryvz prompt --task "Review the diff against main"` prints a Markdown
+prompt for another agent in this checkout. The receiving agent chooses by
+intent. Add `--role engineering --skills code-review` to focus the prompt
+when those choices are available. Nothing is sent to a model by the CLI.
 Use `ryvz tools` to check for optional openctx and RTK installations.
 
-See the [examples](examples/README.md), [CLI reference](docs/cli.md),
+See the [workflow checks and priorities](docs/business-checks.md),
+[examples](examples/README.md), [CLI reference](docs/cli.md),
 [design decisions](docs/adr/) and [changelog](CHANGELOG.md).
 
 ## Contributing

@@ -53,6 +53,13 @@ pub(crate) enum Action {
     Bundle { id: String },
     /// List available project and personal roles.
     Roles,
+    /// Show active roles, selected bundles and individual skill choices.
+    Index,
+    /// Prepare a local Markdown prompt for an agent in this project. Never send or run it.
+    #[command(
+        after_help = "Example\n  ryvz prompt --role engineering --skills code-review --task \"Review the change\" --doc README.md"
+    )]
+    Prompt(Prompt),
     /// Inspect one role or manage checkout-specific personal roles.
     #[command(subcommand_negates_reqs = true, args_conflicts_with_subcommands = true)]
     Role {
@@ -127,6 +134,31 @@ pub(crate) struct Selection {
     /// Install only the entry skill. Other skills stay in the binary (all roles by default).
     #[arg(long)]
     pub minimal: bool,
+}
+
+#[derive(Args)]
+pub(crate) struct Prompt {
+    /// Desired result and constraints. Use --task-file - for private text.
+    #[arg(
+        long,
+        required_unless_present = "task_file",
+        conflicts_with = "task_file"
+    )]
+    pub task: Option<String>,
+    /// Read up to 64 KiB of task text from stdin.
+    #[arg(long, value_parser = ["-"])]
+    pub task_file: Option<String>,
+    /// Focus on a team or personal role. Otherwise let the receiving agent choose.
+    #[arg(long, value_parser = id)]
+    pub role: Option<String>,
+    /// Narrow to these skill IDs and their prerequisites.
+    #[arg(long, value_delimiter = ',', value_parser = personal_id)]
+    pub skills: Vec<String>,
+    /// Reference an existing project Markdown file without copying its contents. Repeatable.
+    #[arg(long, value_name = "FILE")]
+    pub doc: Vec<String>,
+    #[command(flatten)]
+    pub scope: FileScope,
 }
 
 #[derive(Args)]
@@ -234,6 +266,10 @@ mod tests {
             assert!(Cli::try_parse_from(&args).is_ok(), "{args:?}");
         }
         for args in [
+            vec!["ryvz", "prompt"],
+            vec!["ryvz", "prompt", "--task-file", "notes.md"],
+            vec!["ryvz", "prompt", "--task", "a", "--task-file", "-"],
+            vec!["ryvz", "prompt", "--task", "a", "--expect-policy", "b"],
             vec!["ryvz", "role"],
             vec!["ryvz", "init", "--skills", "user:private"],
             vec!["ryvz", "plan", "--roles", "engineering,"],

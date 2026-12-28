@@ -3,11 +3,11 @@
 mod args;
 mod tools;
 
-pub(crate) use args::{Context, Selection};
+pub(crate) use args::{Context, FileScope, Prompt, Selection};
 use {
     crate::{
         config::{self, Role},
-        context, hooks, init, lock, runtime,
+        context, hooks, init, lock, prompt, runtime,
         source::{self, Source},
         sync::{self, Mode},
         workspace::{self, Workspace},
@@ -121,6 +121,8 @@ fn dispatch(action: Action) -> Result<()> {
         Hook { client } => runtime::hook(&client),
         Adapter { .. } => hooks::links(),
         Roles => runtime::roles(),
+        Index => write_line(runtime::index(&Workspace::open()?)?).map_err(Into::into),
+        Prompt(input) => prompt::run(input),
         Role {
             edit: Some(edit), ..
         } => edit_role(edit),
@@ -158,7 +160,7 @@ fn dispatch(action: Action) -> Result<()> {
                 context::run(args::Context::Check)
                     .context("Skills restored. Resolve the openctx error and retry ryvz onboard")?;
             }
-            write_line("Use ryvz roles and ryvz bundles to explore the project.")?;
+            write_line("Use ryvz index to explore the project and ryvz prompt to prepare a task.")?;
             Ok(())
         }
         Preview(args) => sync::run(Mode::Preview, args.previous).map(drop),

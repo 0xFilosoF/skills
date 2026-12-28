@@ -12,7 +12,7 @@ use {
     std::io::{self, Read},
 };
 
-fn index(workspace: &Workspace) -> String {
+fn role_index(workspace: &Workspace) -> String {
     workspace
         .definitions()
         .roles
@@ -20,6 +20,27 @@ fn index(workspace: &Workspace) -> String {
         .map(|(id, role)| format!("{id}\t{}", role_summary(role)))
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+/// One discovery view for hooks, manual inspection and unconstrained handoffs.
+pub(crate) fn index(workspace: &Workspace) -> Result<String> {
+    let mut lines = vec![role_index(workspace)];
+    if let Workspace::Project {
+        project,
+        definitions,
+        ..
+    } = workspace
+    {
+        for id in &project.bundles {
+            let names = join_ids(&definitions.bundle(id)?.skills);
+            lines.push(format!("bundle {id}\t{names}"));
+        }
+        if !project.skills.is_empty() {
+            let skills = definitions.expand(&project.skills)?;
+            lines.push(format!("skills\t{}", join_ids(&skills)));
+        }
+    }
+    Ok(lines.join("\n").trim_start().to_owned())
 }
 
 fn describe_skills(workspace: &Workspace, ids: Names) -> Result<Vec<Value>> {
@@ -61,23 +82,11 @@ fn hint(client: &str) -> Result<Value> {
     let instructions = include_str!("../hooks/guidance.md")
         .trim()
         .replace("{cli}", cmd);
-    let mut rich = format!("{instructions}\n{}", index(&workspace));
-    // A project may choose a bundle directly, without any role to advertise it.
-    if let Workspace::Project {
-        selected_bundles,
-        definitions,
-        ..
-    } = &workspace
-    {
-        for id in selected_bundles {
-            let names = join_ids(&definitions.bundle(id)?.skills);
-            rich.push_str(&format!("\nbundle {id}\t{names}"));
-        }
-    }
+    let rich = format!("{instructions}\n{}", index(&workspace)?);
     let hint = if rich.len() <= 2048 {
         rich
     } else {
-        format!("{instructions}\nUse `{cmd} roles` and `{cmd} bundles` for the full index.")
+        format!("{instructions}\nUse `{cmd} index` for the full selection.")
     };
     match client {
         "codex" | "claude-code" => Ok(
@@ -95,7 +104,7 @@ pub(crate) fn hook(client: &str) -> Result<()> {
 }
 
 pub(crate) fn roles() -> Result<()> {
-    write_line(index(&Workspace::open()?))?;
+    write_line(role_index(&Workspace::open()?))?;
     Ok(())
 }
 

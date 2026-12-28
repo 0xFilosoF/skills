@@ -85,7 +85,7 @@ pub(crate) fn run(mut selection: Selection, preview: bool) -> Result<()> {
     let project = selection.resolve(&source)?;
     let plan = Plan::new_project(project, &source)?;
     if preview {
-        plan.describe()?;
+        plan.describe(None)?;
         write_line("Preview only. No files written.")?;
     } else {
         if interactive && !wizard::confirm(&plan)? {

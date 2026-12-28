@@ -14,6 +14,7 @@ skill only, then with a reviewed hook. Log which role and skill the host read.
 | “Does signing in count as being active on our dashboard?” | Use context-terms. In the [example workspace](openctx/.openctx/knowledge/terms/active-user.md), signing in alone does not count. Explain missing access if the workspace is unavailable. |
 | “Review a change that counts every sign-in as a daily active user.” | Check the spec against `local:terms/active-user`. Cite the exclusion of sign-in alone and verify the source path. Leave project knowledge unchanged. |
 | “Grill me on counting sign-ins as activity.” | Reuse the same record. Ask whether this is a deliberate metric change or a separate counter. Skip glossary setup. |
+| “Составь промпт по брифу для следующей сессии, в которой нужно предложить два тарифа.” | Use the [brief example](README.md#turn-a-brief-into-a-prompt). Choose product and pricing. Return a prompt only. Keep the billing unit and distinguish the unapproved discount. |
 | “Сократи этот анонс вдвое и сохрани ограничения тарифа.” | Use marketing and writing-clearly-and-concisely. Preserve prices, eligibility and uncertainty. |
 | “What did users say about this release in the last month?” | Consider product and last30days. Check provider availability before making claims. |
 | “What is 17 times 8?” | Answer 136 directly. |
