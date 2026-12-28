@@ -1,5 +1,8 @@
 ---
 type: Term
+verified:
+  - by: human:fixture
+    at: "2025-01-01"
 title: Active user
 x-openctx-roles: ["reviewer", "product"]
 x-openctx-paths: ["src/metrics/**"]

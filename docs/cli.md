@@ -199,11 +199,16 @@ explicit request.
 
 ### openctx
 
-Install the separate tool with `./install.sh openctx`. Enable `--openctx`
+Install [openctx 0.3.0](https://github.com/0xFilosoF/openctx/releases/tag/v0.3.0)
+with `./install.sh openctx`. Check `openctx --version` on PATH. Enable `--openctx`
 at project creation or review a `project.openctx` change with `preview` and
 `lock`. Choosing only the context role makes the instructions available.
-The integration uses an existing authorized workspace containing `openctx.toml`.
-It defaults to the project root. Use an absolute path for a separate checkout.
+Use an existing authorized workspace containing `.openctx/config.toml`
+or legacy `openctx.toml`. Keep the configured bundle roots. ryvz neither
+initializes a workspace nor moves existing records. It checks the project
+root unless `RYVZ_OPENCTX_ROOT` specifies another absolute directory.
+Missing or conflicting configurations stop the lookup. It never searches
+parent directories for another workspace.
 See the [complete example](../examples/README.md#look-up-a-product-metric).
 
 `ryvz init --bundles review --openctx` includes `context-terms` alongside
@@ -220,11 +225,27 @@ export RYVZ_OPENCTX_ROOT="$HOME/work/skills/examples/openctx"
 ryvz context check
 ryvz context search "active user"
 ryvz context get local:terms/active-user
+ryvz context pack --path src/metrics/daily.mjs --role reviewer \
+  --expect-policy daily-metric --format json --explain
 ```
 
 `ryvz context` runs the strict check too. An onboarding check failure leaves
 successfully restored skills in place. Correct access or configuration and
 retry. The lock contains no workspace documents or access credentials.
+
+Use `pack` for file rules. Supply a task with `--task` or `--task-file -`,
+exact workspace-relative files with `--path`, or both. `--role` is an
+openctx ranking hint. It does not choose a ryvz role. `--require` asks for a
+specific record. `--expect-policy` checks that the policy actually matches.
+Each assertion needs at least one match among all paths, so check new
+destinations separately after a move. `--explain` includes the matching paths
+and required IDs. The default output is Markdown.
+
+Review the packet's outcome, scope, trust, warnings and omissions. A new
+workspace may contain only Git drafts. An empty lookup supplies no decision.
+Use the owner's review process for missing evidence. A successful strict
+check does not guarantee delivery for a particular path or correct behavior
+in an application.
 
 ### Standalone skills and tools
 

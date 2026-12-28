@@ -45,8 +45,11 @@ gitleaks dir --redact .
 ```
 
 Run the secret scan in a clean source checkout before populating submodules.
-Set `RYVZ_TEST_CONTEXT` to an absolute path to the openctx `examples/delivery`
-workspace with `openctx` on PATH to exercise live context queries. To test the
+With openctx 0.3.0 on PATH, run `RYVZ_TEST_CONTEXT=1 scripts/verify.sh`
+to check the bundled metrics example, evidence delivery and refusals.
+CI builds the pinned tool for these checks. Set
+`RYVZ_TEST_CONTEXT` to an absolute path to openctx's `examples/delivery`
+workspace to also exercise that external example. To test the
 native skills client, cache `skills@1.12.2` with
 `npm_config_ignore_scripts=true DISABLE_TELEMETRY=1 npx --yes skills@1.12.2 --version`
 and run `RYVZ_TEST_NPX=1 scripts/verify.sh`. Its Git mirror runs on loopback.

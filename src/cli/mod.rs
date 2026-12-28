@@ -155,7 +155,8 @@ fn dispatch(action: Action) -> Result<()> {
         Onboard => {
             let project = sync::run(Mode::Frozen, None)?;
             if project.openctx {
-                context::run(args::Context::Check)?;
+                context::run(args::Context::Check)
+                    .context("Skills restored. Resolve the openctx error and retry ryvz onboard")?;
             }
             write_line("Use ryvz roles and ryvz bundles to explore the project.")?;
             Ok(())
