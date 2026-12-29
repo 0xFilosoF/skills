@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "context": "sha256:7d5f85efde06c9c42dc09cf68a5a4a9c0b16c085c7cffcaefba16dbef8ea2c45",
+  "files": {
+    "announcement.txt": "sha256:123ec127fe22c860693c90177830c039aa8727bbc2ef7e22fa943bc7e87a8bfd",
+    "docs/help.md": "sha256:d007433916f36fbe0c7f6ed92e59d2210878eedb65ab1e5cc8400dfc21104fd5",
+    "src/export.mjs": "sha256:b462988a9a4c2de2f70882ad15dce7db9882428461e982f9d8e8d44ef002b66a",
+    "test/quota.test.mjs": "sha256:1a330e81f7577242791f6026802f4df21224e417f6f692d5f55ad61045f46f93"
+  },
+  "snapshot": "sha256:50b885e5ffad469eace3a93c7807b6c4e261943f7f9698cf66c679f368e00ae7"
+}

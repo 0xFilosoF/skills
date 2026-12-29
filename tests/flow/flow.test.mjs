@@ -2,10 +2,10 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
-import { exec, temp } from '../pdf/fixture.mjs'
+import { exec, fixture, temp, verify as testApplication } from '../pdf/fixture.mjs'
 
 const cli = process.env.RYVZ_BIN || 'ryvz'
 const node = process.execPath
@@ -14,6 +14,21 @@ const run = (cwd, script,...args) => json(cwd,'run','demo',...args,'--',node,'-e
 const read = file => JSON.parse(readFileSync(file, 'utf8'))
 const input = "const p=JSON.parse(require('node:fs').readFileSync(0,'utf8'));"
 const echo = input + 'console.log(JSON.stringify({value:p.task}))'
+
+test('the last live review transfers to a clean application without a model or private flow', () => temp(root => {
+  const patch = join(import.meta.dirname,'accepted.patch')
+  const receipt = readFileSync(join(import.meta.dirname, 'receipt.json'),'utf8')
+  const approved = 'sha256:50b885e5ffad469eace3a93c7807b6c4e261943f7f9698cf66c679f368e00ae7'
+  assert.equal(createHash('sha256').update(readFileSync(patch)).digest('hex'),
+    '21c4a714e53fb2699f46959962b7d7061b7ca67d72eb5f36184f514d53d7652e')
+  cpSync(fixture,root,{recursive:true})
+  exec(root,'git',['init','-q'])
+  exec(root,'git',['apply',patch])
+  const result = exec(root,cli,['flow','verify','--expect',approved],{input:receipt})
+  assert.deepEqual(JSON.parse(result),{snapshot:approved,verified:4})
+  assert.deepEqual(testApplication(root,false,true),{code:[],copy:[],words:31,failedCases:[]})
+  assert.ok(!existsSync(join(root,'.ryvz')))
+}))
 
 test('PDF launch recomputes consent and repairs exactly the owner that failed QA', () => temp(root => {
   const out = join(root,'result')

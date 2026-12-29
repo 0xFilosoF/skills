@@ -1,5 +1,9 @@
 # Can eight agents work from one changing decision?
 
+This report covers the 0.1.1 comparison with an external journal.
+The [combined trial](flow-trial.md) moves version checks and correction
+routing into the CLI.
+
 A support agent tried to publish a **$22 charge for a customer whose
 corrected invoice was already zero**. The attempt arrived 804 milliseconds
 after billing had published the correction. The shared journal retained
@@ -134,7 +138,7 @@ harm, time saved or the outcome of an entire run without version checks.
 
 [Rift](https://github.com/anomalyco/rift/blob/v0.0.13/README.md) isolates
 a workspace, including local Git state, using copy-on-write storage.
-ryvz checks the chosen procedures and prepares instructions. The
+In these trials ryvz checked the chosen procedures and prepared instructions. The
 [experiment host](../tests/team/run.mjs) owns the journal, dependency
 checks, scheduling and invoice tests. These responsibilities can be
 combined.
@@ -147,6 +151,9 @@ untracked data in different workspaces with detached HEADs. Each passed
 `ryvz doctor`. A later edit to an external approved definition was absent
 from both local copies. Pointing `RYVZ_OPENCTX_ROOT` at that common source
 made both `ryvz context pack` calls return the update with openctx 0.3.0.
+The follow-up integration check also used `ryvz flow --root` from both
+workspaces. A stale engineering reply failed after the policy update.
+The second workspace read the new answer and completed the same flow.
 
 The four live teams used ordinary private directories and the external
 journal. They required neither Rift nor openctx. The VM test establishes
@@ -163,7 +170,7 @@ publishing, preserve the rejected draft and identify which owner needs to
 act. Keep working drafts separate from human-approved business rules.
 
 The strongest result here came from the shared journal's version checks.
-Both procedure delivery methods reached the same business outcome. Before
-adding workflow state to ryvz, measure whether a second team can adopt a
-small revision check with less effort than implementing it in their runner.
+Both procedure delivery methods reached the same business outcome. The
+next question is whether a second team can adopt [the CLI](flow.md)
+with less effort than implementing revision checks in their runner.
 See the [CLI comparison](cli-value.md) and [priorities](business-checks.md).

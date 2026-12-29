@@ -10,11 +10,11 @@ reviewer in the plain request variant found a counterexample. Once the
 team wrote a test for it, both setups could reuse it. A useful CLI should
 help another team discover and verify that requirement with less custom setup.
 
-The portable part worth testing is a way to deliver the exact procedure,
-the version of the applicable decision and a check the receiving project
-can run. The team owns what happens on the 51st export. Agents can use
-ordinary skills to understand when that check applies. The workflow runner
-must decide whether a failed check prevents approval.
+The [combined trial](flow-trial.md) now uses the CLI to check the versions
+of decisions, return work and verify accepted files in another checkout.
+The team owns what happens on the 51st export. Agents can use ordinary
+skills to understand when that check applies. The project still needs
+to supply a reliable test.
 
 ## Where a command helps
 
@@ -24,7 +24,7 @@ must decide whether a failed check prevents approval.
 | Different clients | Five simulated host events exposed the same index for a non-coding task. A script could request the same prompt without a hook. | The live trial used one client. An index does not prove that the client reads a skill or follows a decision. |
 | Edited procedure | A focused `ryvz prompt` refused a change to the packaged script even when the instructions stayed intact. Editing only `SKILL.md` also blocked the prompt. `onboard` preserved that edit. | A client reading files directly can skip the check. The team must also distribute a compatible build for on-demand skills. |
 | Revised decision | Changing the refund period from 14 to 7 days left the ordinary `--doc` prompt byte-identical. `git hash-object --no-filters terms.md` detected the change. | The prompt keeps a path. Check the source revision at the receiving end. With optional openctx, a required path policy can block unreviewed evidence. |
-| Delivery | The external runner writes a candidate, runs tests, routes findings and requires approval of the tested snapshot. | The CLI has no workflow state or knowledge of PDF limits, customer promises or merge criteria. Keep those checks with the project. |
+| Delivery | The 0.1.1 runner handled returns and acceptance. [Flow](flow.md) now schedules independent steps, checks revisions and exports a pinned set of files. | A project supplies tests for PDF limits, customer promises and merge criteria. File verification alone cannot prove business correctness. |
 
 ## Can an ordinary skill automate the same check?
 
@@ -100,11 +100,10 @@ independent shared journals.
 
 Start with a team that already maintains its own instructions and uses more
 than one client or repository. Let them bring an ordinary skill, a business
-decision and their existing tests. The smallest useful prototype would
-prepare a machine-readable list of selected procedures, prerequisites,
-document revisions and required checks. A receiving script should be able
-to verify that list, name a changed input and stop before a model call.
-Keep Markdown as the human-readable output and openctx optional.
+decision and their existing tests. Try `flow read` for a machine-readable
+packet and `flow check` before handoff. Require the receiving project to
+reject an altered package without access to the first project's model
+or private records. Keep openctx optional.
 
 Compare this with a Git commit, native skill locks and the same check script.
 Count real stale handoffs prevented, false stops, setup and maintenance time,

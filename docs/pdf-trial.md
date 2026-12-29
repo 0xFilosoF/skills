@@ -1,5 +1,9 @@
 # From one request to a reviewable change
 
+This report covers the original 0.1.1 comparison. The [combined
+trial](flow-trial.md) reuses the project checks with parallel work
+and revision control in the CLI.
+
 **The original acceptance checks missed an eligibility error.** A workspace
 created before launch could be limited to 50 exports. Both the plain
 script and ryvz could automate delivery. Both depended on the quality

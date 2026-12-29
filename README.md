@@ -2,7 +2,7 @@
 
 A collection of agent skills for code review, design discussions, product
 discovery, marketing, delivery and research. Pick one skill or use **ryvz**
-to give a team a common set of roles, procedures and prompts.
+to share procedures, prepare prompts and keep work current through review.
 
 [Quick start](#quick-start) · [Available skills](#available-skills) · [Install for your user](#install-for-your-user) · [Experimental CLI](#experimental-cli) · [Contributing](CONTRIBUTING.md)
 
@@ -153,6 +153,20 @@ prompt for another agent in this checkout. The receiving agent chooses by
 intent. Add `--role engineering --skills code-review` to focus the prompt
 when those choices are available. Nothing is sent to a model by the CLI.
 Use `ryvz tools` to check for optional openctx and RTK installations.
+
+### Work in parallel
+
+When a decision changes while people or agents are working, `ryvz flow`
+reopens the affected tasks and rejects replies based on superseded inputs.
+A reviewer can return specific corrections to their owners. An independent
+checkout can then verify the exact files that passed review.
+
+Try the [five-step FAQ run](docs/flow.md#try-it-in-a-minute) with two
+parallel authors, one correction and a local test. It needs no model,
+hooks or openctx. The [combined delivery trial](docs/flow-trial.md)
+uses the same CLI for code, tests, help, a launch audience and review.
+Teams supply the plan and their own checks. Only `flow run` launches a
+worker program explicitly named on the command line.
 
 See the [workflow checks and priorities](docs/business-checks.md),
 [comparison with plain skills](docs/pdf-trial.md),

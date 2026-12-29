@@ -4,6 +4,15 @@
 
 ### Added
 
+- [Coordinate a change](docs/flow.md) with `ryvz flow`. Read verified
+  instructions, update decisions by revision, reject superseded answers
+  and return corrections to their owners. A trusted local adapter can run
+  independent work in parallel and resume an interrupted task.
+- Require explicit acceptance fields, export reviewed files and verify
+  their exact bytes in another checkout. Try `ryvz flow example` or the
+  [combined delivery trial](docs/flow-trial.md).
+- Select bundles with `ryvz prompt --bundles`. Set `RYVZ_FLOW` to suggest
+  a flow status command in an existing hook. The hook sees no task values.
 - [Replay a team launch](docs/team-trial.md) with parallel authors, a contract
   change, rejected drafts and an optional Rift integration check.
 - Compare plain skill links and ryvz in a [PDF delivery trial](docs/pdf-trial.md).
