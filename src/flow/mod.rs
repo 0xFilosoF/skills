@@ -1,5 +1,6 @@
 //! Local, resumable handoffs between independent processes in one locked project.
 
+mod input;
 mod plan;
 mod receipt;
 mod runner;
@@ -12,28 +13,18 @@ use {
         prompt, source,
     },
     anyhow::{Context, Result, ensure},
+    input::read_json,
     plan::Plan,
     receipt::Receipt,
-    serde::{Serialize, de::DeserializeOwned},
+    serde::Serialize,
     serde_json::{Value, json},
     state::{Outcome, Reply, State, Status, Ticket, View},
-    std::{
-        collections::BTreeMap,
-        io::{self, Read},
-        time::Duration,
-    },
+    std::{collections::BTreeMap, io, time::Duration},
     store::Store,
 };
 
 type Map<T> = BTreeMap<String, T>;
 const LIMIT: u64 = 128 * 1024;
-
-fn read_json<T: DeserializeOwned>(input: impl Read) -> Result<T> {
-    let mut buf = Vec::new();
-    input.take(LIMIT + 1).read_to_end(&mut buf)?;
-    ensure!(buf.len() as u64 <= LIMIT, "JSON input exceeds 128 KiB");
-    serde_json::from_slice(&buf).context("invalid flow JSON")
-}
 
 fn print(data: impl Serialize) -> Result<()> {
     write_line(serde_json::to_string(&data)?)?;
@@ -48,9 +39,7 @@ pub(crate) fn run(command: Flow) -> Result<()> {
         Flow::Start { name, plan } => {
             let raw = source::text(&prompt::project_file(&plan)?)?;
             ensure!(raw.len() <= 256 * 1024, "plan exceeds 256 KiB");
-            let plan = toml::from_str(&raw)
-                .map_err(|e| anyhow::anyhow!("invalid plan: {}", e.message()))?;
-            print(Store::new(name).start(plan)?)
+            print(Store::new(name).start(input::plan(&raw)?)?)
         }
         Flow::Status { name } => {
             let status =

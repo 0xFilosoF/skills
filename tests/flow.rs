@@ -424,3 +424,73 @@ fn changed_rules_do_not_expose_a_returned_candidate_or_outdated_feedback() {
     fs::remove_dir(root.join(".ryvz-applying")).unwrap();
     assert_eq!(read(root, "code"), packet);
 }
+
+#[test]
+fn ambiguous_decisions_cannot_pass_review_or_replace_current_inputs() {
+    let dir = project();
+    let root = dir.path();
+    for invalid in [
+        "120.00",
+        "9007199254740993.0",
+        "inf",
+        "nan",
+        "[{x = -inf}]",
+        "2027-01-01",
+    ] {
+        fs::write(
+            root.join("plan.toml"),
+            PLAN.replace("quota = 50", &format!("quota = {invalid}")),
+        )
+        .unwrap();
+        fail(root, START);
+    }
+    fs::write(
+        root.join("plan.toml"),
+        format!("{PLAN}\naccept = {{ price = 9007199254740993.0 }}"),
+    )
+    .unwrap();
+    fail(root, START);
+    let valid = format!("{PLAN}\naccept = {{ approved = true, cents = 12000, price = '120.00' }}");
+    fs::write(root.join("plan.toml"), valid).unwrap();
+    call(root, START, Value::Null);
+    let set = ["flow", "set", "demo", "quota", "--revision", "1"];
+    for invalid in [
+        r#"{"a":[{"id":42,"\u0069d":13}]}"#,
+        r#"{"$serde_json::private::Number":"13"}"#,
+    ] {
+        assert!(!invoke(root, &set, invalid.as_bytes()).status.success());
+    }
+    assert_eq!(call(root, STATUS, Value::Null)["inputs"]["quota"], 1);
+    post(root, "code", json!({"value":true}));
+    post(root, "copy", json!({"value":true}));
+    let ticket = read(root, "review");
+    let submit = [
+        "flow",
+        "submit",
+        "demo",
+        "review",
+        "--receipt",
+        ticket["receipt"].as_str().unwrap(),
+    ];
+    for invalid in [
+        r#"{"value":{"approved":false,"approved":true,"cents":12000,"price":"120.00"}}"#,
+        r#"{"value":{"approved":false,"\u0061pproved":true,"cents":12000,"price":"120.00"}}"#,
+        r#"{"value":{"approved":true,"cents":12000,"price":120.00}}"#,
+        r#"{"return":{"code":"initial reason","code":"changed reason"}}"#,
+        r#"{"value":{"approved":true,"cents":12001,"price":"120.00"}}"#,
+    ] {
+        let rejected = invoke(root, &submit, invalid.as_bytes());
+        assert!(
+            !rejected.status.success() && rejected.stdout.is_empty(),
+            "{rejected:?}"
+        );
+        fail(root, CHECK);
+        assert_eq!(ticket, read(root, "review"));
+    }
+    post(
+        root,
+        "review",
+        json!({"value":{"approved":true,"cents":12000,"price":"120.00"}}),
+    );
+    call(root, CHECK, Value::Null);
+}

@@ -135,7 +135,7 @@ pub(crate) enum Flow {
         /// Refuse a different revision even if all tasks are current again.
         #[arg(long)]
         expect: Option<String>,
-        /// Write only declared text files under a new directory. Requires a pinned snapshot.
+        /// Export declared text to a new directory. Relative to the controlling project.
         #[arg(long, requires = "expect", value_name = "NEW_DIR")]
         export: Option<std::path::PathBuf>,
     },
