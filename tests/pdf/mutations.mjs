@@ -26,6 +26,7 @@ const directory = process.argv[2]
 const runs = directory ? readdirSync(directory).filter(name => /^[A-E][1-3]\.json$/.test(name)).sort() : []
 const suite = files.code[1]
 const publicFailure = qa => qa.code.some(failure => failure.startsWith('Public tests failed'))
+const skipped = (id, reason) => console.log([id, reason, ...Object.keys(faults).map(() => '-')].join('\t'))
 temp(root => {
   cpSync(fixture, root, { recursive: true })
   exec(root, 'git', ['init', '-q'])
@@ -37,7 +38,7 @@ temp(root => {
     const control = verify(root)
     assert.deepEqual(control.failedCases, [])
     if (publicFailure(control)) {
-      console.log(id + '\tincompatible')
+      skipped(id, 'incompatible')
       return
     }
     const caught = Object.entries(faults).map(([name, [from, to]]) => {
@@ -56,7 +57,7 @@ temp(root => {
     const { status, id } = JSON.parse(readFileSync(join(directory, name)))
     assert.equal(name, id + '.json')
     if (status !== 'accepted') {
-      console.log(id + '\tblocked')
+      skipped(id, 'blocked')
       continue
     }
     rmSync(join(root, suite))

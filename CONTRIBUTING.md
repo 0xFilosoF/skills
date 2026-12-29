@@ -30,6 +30,9 @@ documentation, unit tests, project flows, terminal prompts, installer and agent
 adapters. Terminal and installer tests run on Unix. CI tests Rust on Linux,
 macOS and Windows.
 
+The [PDF delivery tests](tests/pdf/README.md) replay a reviewed sample
+offline. The separate live evaluation consumes model usage and stays out of CI.
+
 For a quick loop, use `cargo test --locked` or build with `cargo build --locked`
 and run `python3 tests/terminal.py`. Use an empty temporary project for manual
 `ryvz init` tests. Avoid running installers against your normal settings.

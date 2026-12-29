@@ -2,15 +2,15 @@
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { exec, fixture, project, temp } from './fixture.mjs'
+import { example, exec, fixture, project, temp, verify } from './fixture.mjs'
 import { trial } from './trial.mjs'
 
 const [permission, output, mode, choice] = process.argv.slice(2)
 const orders = ['CEBAD', 'ADCEB', 'EBADC']
 const arms = [...orders[0]]
-if (permission !== '--live' || !output || !['matrix', 'context', 'fault', 'missing'].includes(mode) ||
+if (permission !== '--live' || !output || !['matrix', 'context', 'fault', 'missing', 'dates', 'full'].includes(mode) ||
     (mode !== 'matrix' && !arms.includes(choice))) {
-  throw new Error('Usage: node tests/pdf/live.mjs --live OUTPUT matrix | {context|fault|missing} ARM')
+  throw new Error('Usage: node tests/pdf/live.mjs --live OUTPUT matrix | {context|fault|missing|dates|full} ARM')
 }
 const out = resolve(output)
 mkdirSync(out, { recursive: true, mode: 0o700 })
@@ -21,10 +21,14 @@ const version = cmd => exec('.', cmd, ['--version']).trim()
 const cli = version(codex)
 if (!cli.startsWith('codex-cli ')) throw new Error('Set CODEX_BIN to the OpenAI Codex CLI')
 const context = mode === 'context'
+const dates = mode === 'dates'
+const expanded = dates || mode === 'full'
 const hash = createHash('sha256')
 for (const path of ['acceptance.mjs', 'config.toml', 'fixture.mjs', 'trial.mjs', 'live.mjs']) {
   hash.update(readFileSync(join(import.meta.dirname, path)))
 }
+if (expanded) hash.update(readFileSync(join(import.meta.dirname, 'dates.mjs')))
+if (dates) hash.update(readFileSync(join(import.meta.dirname, 'sample.patch')))
 for (const entry of readdirSync(fixture, { recursive: true, withFileTypes: true })
   .filter(e => e.isFile()).map(e => join(e.parentPath, e.name)).sort()) hash.update(readFileSync(entry))
 hash.update(readFileSync(join(fixture, '../../ryvz.lock')))
@@ -74,7 +78,19 @@ function run(id, arm) {
     const start = Date.now()
     const p = project(root, arm, context, mode === 'missing')
     const trace = []
-    const result = trial(p, (...args) => session(p, trace, ...args), { inject: mode === 'fault' })
+    // The follow-up starts both variants from the same originally approved C1 change.
+    const seed = dates ? example() : null
+    const result = trial(p, (stage, ...args) => {
+      if (seed && (stage === 'code' || stage === 'copy') && seed[stage]) {
+        const value = seed[stage]
+        delete seed[stage]
+        return value
+      }
+      return session(p, trace, stage, ...args)
+    }, { inject: mode === 'fault', check: cwd => verify(cwd, true, expanded) })
+    if (dates && result.rounds.length && result.rounds[0].digest !== seed.digest) {
+      throw new Error('Initial patch changed')
+    }
     const elapsed = Date.now() - start
     writeFileSync(join(out, id + '.patch'), p.patch(), { mode: 0o600 })
     writeFileSync(report, JSON.stringify({ id, environment, elapsed, trace, ...result }, null, 2) + '\n',

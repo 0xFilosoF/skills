@@ -155,6 +155,7 @@ when those choices are available. Nothing is sent to a model by the CLI.
 Use `ryvz tools` to check for optional openctx and RTK installations.
 
 See the [workflow checks and priorities](docs/business-checks.md),
+[comparison with plain skills](docs/pdf-trial.md),
 [examples](examples/README.md), [CLI reference](docs/cli.md),
 [design decisions](docs/adr/) and [changelog](CHANGELOG.md).
 

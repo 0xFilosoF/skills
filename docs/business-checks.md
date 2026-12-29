@@ -5,6 +5,10 @@ session should use the right procedure, preserve business constraints and
 produce a result that a reviewer can check. The first users to test this
 with are teams that hand work between product, marketing and engineering.
 
+The [PDF delivery trial](pdf-trial.md) compares the same workflow with
+and without ryvz. See [what a command adds](cli-value.md) for a second
+project, the native CLI comparison and the limits of the current design.
+
 ## What we observed
 
 These are synthetic checks in disposable projects. They cover local CLI
@@ -48,10 +52,11 @@ revenue, saved time or a statistically reliable change in model quality.
 
 | Priority | Pain and next experiment | How to decide |
 | --- | --- | --- |
-| P0 | Establish whether role-based handoffs prevent rework. Compare a plain brief with the same brief plus the selected procedures on recurring tasks from a pilot team. | Measure the share accepted on the first attempt under the same rubric. Track missed constraints, corrections and time to acceptance. Keep the simplest workflow that meets the team's quality bar. |
-| P0 | Teammates can have different embedded packages under one version. Make the reviewed build identifiable and obtainable alongside the lock. | A clean machine can reproduce the selected procedures or name the exact build it needs without replacing the lock. |
-| P1 | Today someone still has to identify the relevant documents and acceptance checks for each handoff. Try optional role defaults for approved document paths and checks. | Compare missed sources and manual edits. Require per-task overrides and keep private sources out of shared defaults. |
-| P1 | A broad role can involve many unrelated procedures. Test lightweight role inspection with verification of only the final selection. | Measure discovery cost and first-choice accuracy. Reject any design that silently uses unverified instructions. |
+| P0 | A reviewer found that previously accepted code could limit existing customers. Turn each confirmed defect into a reusable project test. | Run it against all candidate snapshots, including earlier approvals. Track false acceptances and require a fresh review after a change. |
+| P0 | Test adoption with an existing team skill. Compare the team's current Git and native skill setup with ryvz in two repositories using the same automation. | Count setup changes, failed transfers, review minutes and cost per accepted task. Keep the simpler setup on a tie. |
+| P0 | An ordinary document can change between planning and review. Test a portable list of procedure and decision revisions, with a check at receipt. | Change one decision and one prerequisite independently. Require a clear stop before a model call and compare with a short Git check. |
+| P1 | Teammates can have different embedded packages under one version. Make the reviewed build identifiable and obtainable alongside the lock. | A clean machine can reproduce the selected procedures or name the exact build it needs without replacing the lock. |
+| P1 | Compare structured handoffs and ordinary links on less familiar tasks with ambiguous ownership. | Require fewer missed requirements or less review time across repeated tasks with the same model, tools and checks. Track input, cache and output separately. |
 | P2 | Add roles, provider integrations or automatic ranking only for repeated gaps in the pilot. | Record the failed task, the missing decision and a passing counterexample before expanding the catalog. |
 
 Evaluate path policies separately on tasks with mandatory evidence. Leave

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
-import { exec, files, ids, project, roles, temp, verify } from './fixture.mjs'
+import { example, exec, files, ids, project, roles, temp, verify } from './fixture.mjs'
 import { handoff, trial } from './trial.mjs'
 
 const plan = {
@@ -13,16 +13,7 @@ const plan = {
 }
 
 // Only this reviewed, checked-in example runs without the live sandbox.
-function example() {
-  return temp(root => {
-    const p = project(root, 'A')
-    exec(p.cwd, 'git', ['apply', '--index', join(import.meta.dirname, 'sample.patch')])
-    const [source, tests, help, announcement] = [...files.code, ...files.copy]
-      .map(path => readFileSync(join(p.cwd, path), 'utf8'))
-    return { plan, code: { source, tests }, copy: { help, announcement }, digest: p.digest() }
-  })
-}
-const sample = example()
+const sample = { plan, ...example() }
 const quotes = Object.fromEntries(['date', 'audience', 'sharedAllowance', 'period', 'carryover', 'existing']
   .map(k => [k, sample.copy.announcement.trim()]))
 const approval = { code: [], copy: [], quotes }
@@ -115,7 +106,7 @@ test('reject changes between acceptance checks and review', () => temp(root => {
 }))
 
 test('OpenCtx requires the approved decision and leaves the direct arm role-free', {
-  skip: !process.env.RYVZ_TEST_CONTEXT,
+  skip: process.env.RYVZ_TEST_CONTEXT !== '1',
 }, () => temp(root => {
   const p = project(root, 'E', true)
   const prompt = () => handoff(p, plan, 'review', [], p.digest())
@@ -131,4 +122,32 @@ test('OpenCtx requires the approved decision and leaves the direct arm role-free
   assert.notEqual(snapshot(first), snapshot(changed))
   writeFileSync(record, readFileSync(record, 'utf8').replace('type: Term', 'type: Term\nstatus: draft'))
   assert.throws(prompt, /failed/)
+}))
+
+test('the recorded repair fixes the missed eligibility defect on the reviewed snapshot', () => temp(root => {
+  const data = readFileSync(join(import.meta.dirname, 'results.tsv'), 'utf8').trim().split('\n')
+  const header = data[0].split('\t')
+  const digest = id => data.find(line => line.startsWith(id + '\taccepted\t')).split('\t')[header.indexOf('digest')]
+  const p = project(root, 'A')
+  const apply = (...args) => exec(p.cwd, 'git', ['apply', '--index', ...args])
+  const repair = join(import.meta.dirname, 'date-repair.patch')
+  apply(join(import.meta.dirname, 'sample.patch'))
+  assert.equal(p.digest(), digest('C1'))
+  apply('--include=test/quota.test.mjs', repair)
+  assert.ok(verify(p.cwd, false).code.some(message => message.startsWith('Public tests failed')))
+  apply('--include=src/export.mjs', repair)
+  assert.equal(p.digest(), digest('dates-B1'))
+
+  // An approving reviewer alone cannot bypass a failed business check.
+  const [source, tests] = files.code.map(path => readFileSync(join(p.cwd, path), 'utf8'))
+  const replay = project(join(root, 'receiver'), 'E')
+  const result = trial(replay, (stage, prompt) => {
+    if (stage === 'review') return approval
+    if (stage === 'code' && prompt.includes('ISO old')) return { source, tests }
+    return sample[stage]
+  }, { check: cwd => verify(cwd, false, true) })
+  assert.equal(result.status, 'accepted')
+  assert.deepEqual(result.rounds.map(r => r.owners), [['code', 'copy'], ['code']])
+  assert.deepEqual(result.rounds.map(r => r.digest), [digest('C1'), digest('dates-B1')])
+  assert.deepEqual(result.rounds.map(r => r.qa.failedCases.length), [5, 0])
 }))

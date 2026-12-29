@@ -4,6 +4,14 @@ Start each example in the root of the skills repository after
 [installing ryvz](../README.md#experimental-cli). Each block uses a temporary
 directory and leaves your shell in the original checkout.
 
+## Follow a task through review
+
+The [PDF project](pdf-team/README.md) starts with one short request, approved
+product rules and a conflicting draft. [Replay the original change and repair](../tests/pdf/README.md#offline-checks)
+in a disposable directory and compare the result with the [delivery report](../docs/pdf-trial.md).
+The test runner owns the transitions between sessions and checks. The CLI
+only prepares guidance.
+
 ## Turn a brief into a prompt
 
 The [pricing brief](pricing-brief.md) fixes the billing unit but leaves

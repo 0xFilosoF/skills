@@ -101,7 +101,7 @@ export function project(root, arm, context = false, missing = false) {
 }
 
 // Live candidates are untrusted. Run only the staged source and tests, without the
-// agent's checkout, home, network, credentials, writable host mounts or a shell.
+// agent's checkout, home, network, credentials, writable host mounts or an inherited environment.
 function check(dir, args, live) {
   const argv = ['--test', '--test-reporter=spec', '--test-timeout=5000', ...args]
   const wrapped = ['--unshare-all', '--die-with-parent', '--new-session',
@@ -121,7 +121,17 @@ function check(dir, args, live) {
   }
 }
 
-export function verify(cwd, live = true) {
+export function example() {
+  return temp(root => {
+    const p = project(root, 'A')
+    exec(p.cwd, 'git', ['apply', '--index', join(import.meta.dirname, 'sample.patch')])
+    const [source, tests, help, announcement] = [...files.code, ...files.copy]
+      .map(path => readFileSync(join(p.cwd, path), 'utf8'))
+    return { code: { source, tests }, copy: { help, announcement }, digest: p.digest() }
+  })
+}
+
+export function verify(cwd, live = true, dates = false) {
   return temp(dir => {
     for (const file of [...files.code, 'test/export.test.mjs']) {
       mkdirSync(dirname(join(dir, file)), { recursive: true })
@@ -129,8 +139,9 @@ export function verify(cwd, live = true) {
     }
     const candidate = check(dir, ['test/export.test.mjs', 'test/quota.test.mjs'], live)
     const added = check(dir, ['test/quota.test.mjs'], live)
-    cpSync(join(import.meta.dirname, 'acceptance.mjs'), join(dir, 'acceptance.mjs'))
-    const hidden = check(dir, ['acceptance.mjs'], live)
+    const suites = dates ? ['acceptance.mjs', 'dates.mjs'] : ['acceptance.mjs']
+    for (const file of suites) cpSync(join(import.meta.dirname, file), join(dir, file))
+    const hidden = check(dir, suites, live)
     cpSync(join(fixture, files.code[0]), join(dir, files.code[0]))
     const original = check(dir, ['test/quota.test.mjs'], live)
     const words = readFileSync(join(cwd, files.copy[1]), 'utf8').trim().split(/\s+/u).filter(Boolean).length

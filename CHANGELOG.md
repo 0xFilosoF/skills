@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- Compare plain skill links and ryvz in a [PDF delivery trial](docs/pdf-trial.md).
+  Reproduce an incorrect quota refusal and its repair offline. Live model runs are optional.
+
 ## [0.1.1] - 2026-12-29
 
 ### Added
