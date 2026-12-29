@@ -4,6 +4,20 @@ Start each example in the root of the skills repository after
 [installing ryvz](../README.md#experimental-cli). Each block uses a temporary
 directory and leaves your shell in the original checkout.
 
+## Follow a task through review
+
+Try [a theatre FAQ](../docs/flow.md#try-it-in-a-minute) from this checkout.
+The [starter plan](flow/faq.toml) and [local adapter](flow/faq.mjs) exercise
+parallel writing, a review correction and file verification without a
+service. Change the venue and see which owner has to work again.
+
+The [PDF project](pdf-team/README.md) starts with one short request, approved
+product rules and a conflicting draft. [Replay the original change and repair](../tests/pdf/README.md#offline-checks)
+in a disposable directory and compare the result with the [delivery report](../docs/pdf-trial.md).
+In that first trial the test runner managed every transition. Run the
+[combined trial](../tests/flow/README.md) to use the [PDF plan](flow/pdf.toml)
+with the CLI dispatcher and a change to the contact list during delivery.
+
 ## Turn a brief into a prompt
 
 The [pricing brief](pricing-brief.md) fixes the billing unit but leaves

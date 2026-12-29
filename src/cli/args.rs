@@ -60,6 +60,17 @@ pub(crate) enum Action {
         after_help = "Example\n  ryvz prompt --role engineering --skills code-review --task \"Review the change\" --doc README.md"
     )]
     Prompt(Prompt),
+    /// Coordinate local tasks, verify shared inputs and route revisions.
+    #[command(
+        after_help = "Try in an empty directory\n  ryvz init --minimal --roles product,marketing,engineering\n  ryvz flow example > faq.toml\n  ryvz flow start tickets --plan faq.toml\n  ryvz flow read tickets faq\n\nUse one dispatcher per flow. A manual read does not reserve work."
+    )]
+    Flow {
+        /// Explicit project that owns the shared state, including from another worktree.
+        #[arg(long, global = true, value_name = "DIR")]
+        root: Option<std::path::PathBuf>,
+        #[command(subcommand)]
+        command: Flow,
+    },
     /// Inspect one role or manage checkout-specific personal roles.
     #[command(subcommand_negates_reqs = true, args_conflicts_with_subcommands = true)]
     Role {
@@ -98,6 +109,100 @@ pub(crate) enum Action {
     Route {
         #[arg(long)]
         role: String,
+    },
+}
+
+#[derive(Subcommand)]
+pub(crate) enum Flow {
+    /// Print a starter plan in TOML. Select the product, marketing and engineering roles.
+    Example,
+    /// Validate and start a named flow from a project-relative TOML plan.
+    Start {
+        #[arg(value_parser = id)]
+        name: String,
+        #[arg(long)]
+        plan: String,
+    },
+    /// List current revisions, tasks ready to run and unresolved dependencies.
+    Status {
+        #[arg(value_parser = id)]
+        name: String,
+    },
+    /// Require every task to be current and optionally match an earlier acceptance snapshot.
+    Check {
+        #[arg(value_parser = id)]
+        name: String,
+        /// Refuse a different revision even if all tasks are current again.
+        #[arg(long)]
+        expect: Option<String>,
+        /// Export declared text to a new directory. Relative to the controlling project.
+        #[arg(long, requires = "expect", value_name = "NEW_DIR")]
+        export: Option<std::path::PathBuf>,
+    },
+    /// Compare local files with an acceptance receipt on stdin, even in a fresh checkout.
+    Verify {
+        /// Snapshot recorded by the trusted reviewer or build system.
+        #[arg(long)]
+        expect: String,
+    },
+    /// Read a task with its verified instructions and inputs. Does not reserve the task.
+    Read {
+        #[arg(value_parser = id)]
+        name: String,
+        #[arg(value_parser = id)]
+        task: String,
+    },
+    /// Fetch a current result or shared input, or inspect the latest rejected draft.
+    Get {
+        #[arg(value_parser = id)]
+        name: String,
+        #[arg(value_parser = id)]
+        key: String,
+        #[arg(long)]
+        draft: bool,
+        /// Read only from this complete acceptance snapshot.
+        #[arg(long, conflicts_with = "draft")]
+        expect: Option<String>,
+    },
+    /// Replace a declared input with JSON from stdin if its revision still matches.
+    Set {
+        #[arg(value_parser = id)]
+        name: String,
+        #[arg(value_parser = id)]
+        key: String,
+        #[arg(long)]
+        revision: u64,
+    },
+    /// Submit a JSON value or a request for corrections on stdin against one read.
+    #[command(after_help = r#"Examples on stdin
+  {"value":{"text":"Reviewed FAQ\n"}}
+  {"return":{"faq":"Match the approved refund period."}}
+
+Use the fields in the packet's artifacts and accept maps. A stale result is rejected."#)]
+    Submit {
+        #[arg(value_parser = id)]
+        name: String,
+        #[arg(value_parser = id)]
+        task: String,
+        #[arg(long)]
+        receipt: String,
+    },
+    /// Run a trusted adapter for ready tasks. Pass the executable after --.
+    Run {
+        #[arg(value_parser = id)]
+        name: String,
+        /// Maximum concurrent adapter processes.
+        #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u8).range(1..=32))]
+        jobs: u8,
+        /// Maximum dispatches per task in this invocation, including revisions.
+        #[arg(long, default_value_t = 3, value_parser = clap::value_parser!(u8).range(1..=32))]
+        attempts: u8,
+        /// Time limit in seconds for each invocation of the adapter.
+        #[arg(long, default_value_t = 600, value_parser = clap::value_parser!(u32).range(1..=86400))]
+        timeout: u32,
+        /// Trusted program and fixed arguments. Reads one packet and writes one reply.
+        #[arg(last = true, required = true, num_args = 1..)]
+        command: Vec<std::ffi::OsString>,
     },
 }
 
@@ -151,6 +256,9 @@ pub(crate) struct Prompt {
     /// Focus on a team or personal role. Otherwise let the receiving agent choose.
     #[arg(long, value_parser = id)]
     pub role: Option<String>,
+    /// Include these project bundles and their prerequisites.
+    #[arg(long, value_delimiter = ',', value_parser = id)]
+    pub bundles: Vec<String>,
     /// Narrow to these skill IDs and their prerequisites.
     #[arg(long, value_delimiter = ',', value_parser = personal_id)]
     pub skills: Vec<String>,

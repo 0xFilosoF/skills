@@ -119,6 +119,7 @@ printf '%s\n' "Compare two paid tiers. Preserve the Free tier." |
 | `--task TEXT` or `--task-file -` | Supply one nonempty task up to 64 KiB. Use stdin to keep text out of the argument list. The prompt itself contains the task. |
 | `--role ID` | Focus on a team role or explicitly select a personal one. The default prompt omits personal profiles. |
 | `--skills ID,ID` | Verify each selected procedure and its prerequisites. With a role, all must belong to it. The prompt points to `ryvz read` for the full text. |
+| `--bundles ID,ID` | Add all members to the skill selection before expanding prerequisites. The same role restriction applies. |
 | `--doc FILE` | Reference an existing project-relative Markdown file. Paths are relative to the project root even from a subdirectory. Symlinks and parent traversal are refused. The CLI leaves the document in place. |
 | `--path FILE` | Name an affected file. With openctx enabled, include a packet for the supplied paths. Task text stays out of that lookup. |
 | `--expect-policy ID` | Require an enabled workspace and matching path policy. A failed lookup produces no prompt. |
@@ -129,6 +130,22 @@ and complete evidence. An index is for discovery. The host still needs to
 read the relevant skills and documents and test its result. For a tailored
 prompt, ask the `ryvz` entry skill to interpret the brief, choose a role,
 add acceptance checks and return only the prompt.
+
+## Keep a shared task current
+
+Use the [flow guide](flow.md) for a runnable example, a plan reference,
+adapter replies and file verification. `ryvz flow example` prints a starter
+plan. `flow start` takes a private copy. `flow read` and `flow submit` let
+separate clients work from one project. `flow run` schedules an explicitly
+supplied adapter. `flow set` changes a decision by revision. `flow status`
+explains what needs to run again.
+
+Use `flow check` in the controlling project to obtain a receipt for current
+work. Pin the reviewed snapshot to get or export results. `flow verify`
+checks delivered files against that ID from the current directory or
+an explicit `--root`. It never searches parent directories for a project.
+Setting `RYVZ_FLOW` to a valid flow ID adds a status command hint to an
+existing hook. It grants no permissions and performs no flow operations.
 
 ## Review an update
 
@@ -316,7 +333,9 @@ require separate commands.
 
 ## Exit status
 
-Success and declining final confirmation return 0. Operational errors return
+Success and declining final confirmation return 0. A requested correction
+is a valid submission. A stale submission prints `{"status":"stale"}` and
+returns 1. An incomplete flow fails `flow check`. Operational errors return
 1, argument parsing errors return 2, and interrupting the terminal dialog with
 Esc or Ctrl+C returns 130. Use `plan` in scripts when the only desired result
 is a preview.

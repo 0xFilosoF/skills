@@ -33,7 +33,7 @@ pub struct LockedItem {
     pub installed_checksum: Option<String>,
     pub owners: Names,
 }
-fn checksum(d: &str) -> bool {
+pub(crate) fn checksum(d: &str) -> bool {
     d.strip_prefix("sha256:")
         .is_some_and(|s| s.len() == 64 && s.bytes().all(|c| c.is_ascii_hexdigit()))
 }

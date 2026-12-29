@@ -30,6 +30,13 @@ documentation, unit tests, project flows, terminal prompts, installer and agent
 adapters. Terminal and installer tests run on Unix. CI tests Rust on Linux,
 macOS and Windows.
 
+The [PDF delivery tests](tests/pdf/README.md) replay a reviewed sample
+offline. The [parallel team trial](tests/team/README.md) replays four
+synthetic journals. The [combined delivery trial](tests/flow/README.md)
+exercises the actual flow CLI, including an amended decision, targeted
+repair and independent file verification. Live evaluations consume model
+usage and stay out of CI.
+
 For a quick loop, use `cargo test --locked` or build with `cargo build --locked`
 and run `python3 tests/terminal.py`. Use an empty temporary project for manual
 `ryvz init` tests. Avoid running installers against your normal settings.

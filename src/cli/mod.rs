@@ -3,7 +3,7 @@
 mod args;
 mod tools;
 
-pub(crate) use args::{Context, FileScope, Prompt, Selection};
+pub(crate) use args::{Context, FileScope, Flow, Prompt, Selection};
 use {
     crate::{
         config::{self, Role},
@@ -107,7 +107,17 @@ fn dispatch(action: Action) -> Result<()> {
     use Action::*;
     if !matches!(
         action,
-        Init(_) | Plan(_) | List { .. } | Categories | Hooks(_) | Tools
+        Init(_)
+            | Plan(_)
+            | List { .. }
+            | Categories
+            | Hooks(_)
+            | Tools
+            | Flow { root: Some(_), .. }
+            | Flow {
+                command: args::Flow::Verify { .. } | args::Flow::Example,
+                ..
+            }
     ) {
         workspace::locate()?;
     }
@@ -123,6 +133,12 @@ fn dispatch(action: Action) -> Result<()> {
         Roles => runtime::roles(),
         Index => write_line(runtime::index(&Workspace::open()?)?).map_err(Into::into),
         Prompt(input) => prompt::run(input),
+        Flow { root, command } => {
+            if let Some(root) = root {
+                std::env::set_current_dir(root).context("cannot open flow root")?;
+            }
+            crate::flow::run(command)
+        }
         Role {
             edit: Some(edit), ..
         } => edit_role(edit),

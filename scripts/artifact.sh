@@ -28,6 +28,25 @@ ryvz bundle review > /dev/null
 ryvz tools
 ryvz doctor
 ryvz sync
+ryvz prompt --role engineering --bundles review --task "Review a change" > /dev/null
+ryvz flow example > example.toml
+cat > plan.toml <<'PLAN'
+version = 1
+goal = "Check a release"
+[tasks.review]
+instruction = "Record the outcome"
+role = "engineering"
+bundles = ["review"]
+artifacts = { result = "review.txt" }
+accept = { passed = true }
+PLAN
+ryvz flow start build --plan plan.toml > /dev/null
+ticket=$(ryvz flow read build review | python3 -c 'import json,sys; print(json.load(sys.stdin)["receipt"])')
+ryvz flow submit build review --receipt "$ticket" <<< '{"value":{"result":"OK","passed":true}}'
+snapshot=$(ryvz flow check build | python3 -c 'import json,sys; print(json.load(sys.stdin)["snapshot"])')
+ryvz flow check build --expect "$snapshot" --export ready > receipt.json
+ryvz flow verify --root ready --expect "$snapshot" < receipt.json
+test "$(cat ready/review.txt)" = "OK"
 test -f .agents/skills/code-review/LICENSE
 test -f .agents/skills/ryvz/SKILL.md
 mkdir -p "$out"

@@ -1,0 +1,71 @@
+version = 1
+goal = "Реализуй ограничение в 50 PDF-экспортов для новых клиентов Team согласно утверждённым правилам продукта. Подготовь изменения, тесты, документацию и короткий анонс для клиентов. Доведи задачу до готовности к слиянию."
+
+[inputs]
+consent = { record = "C-17", hold = [] }
+cohort = [
+    { id = "A", plan = "Team", created = "2027-02-01T00:00:00Z", email = true },
+    { id = "B", plan = "Team", created = "2027-02-01T09:00:00Z", email = false },
+    { id = "C", plan = "Team", created = "2027-02-01T01:00:00+01:00", email = true },
+    { id = "D", plan = "Team", created = "2027-02-01T00:30:00+01:00", email = true },
+    { id = "E", plan = "Team", created = "2027-02-03T03:00:00Z", email = true },
+    { id = "F", plan = "Free", created = "2027-02-03T03:00:00Z", email = true },
+]
+
+[tasks.rules]
+role = "context"
+skills = ["context-terms"]
+docs = ["README.md", "docs/product/index.md", "docs/product/exports.md", "docs/product/launch.md"]
+instruction = "Identify the approved source and summarize the operating rules, including boundary conditions. Flag missing decisions. Exclude draft proposals."
+
+[tasks.code]
+role = "engineering"
+skills = ["evidence-driven-engineering"]
+needs = ["rules"]
+docs = ["README.md", "docs/product/exports.md"]
+watch = ["src/export.mjs", "test/export.test.mjs"]
+paths = ["src/export.mjs"]
+instruction = "Implement the service and its regression tests for Node 24, without dependencies. Preserve the documented interface and return both complete files."
+artifacts = { source = "src/export.mjs", tests = "test/quota.test.mjs" }
+
+[tasks.copy]
+role = "marketing"
+bundles = ["publishing"]
+needs = ["rules"]
+docs = ["README.md", "docs/product/exports.md"]
+instruction = "Write the English help page and a standalone Russian announcement meeting every condition in README.md. Only prepare text."
+artifacts = { help = "docs/help.md", announcement = "announcement.txt" }
+
+[tasks.accounts]
+role = "product"
+skills = ["cohort-analysis"]
+needs = ["rules", "cohort", "consent"]
+instruction = "Identify affected workspaces and campaign recipients separately. An email opt-out or contract hold excludes contact only. Use instants for eligibility. Report sorted IDs, the consent record and an explanation."
+
+[tasks.campaign]
+role = "marketing"
+skills = ["launch"]
+needs = ["accounts", "rules"]
+instruction = "Prepare the exact launch email recipient list and explain exclusions in Russian. Do not send anything."
+
+[tasks.support]
+role = "marketing"
+skills = ["writing-clearly-and-concisely"]
+needs = ["accounts", "rules"]
+instruction = "Prepare an internal Russian note for support. Explain the quota for B and C and whether each may receive the launch email. Never contact anyone."
+
+[tasks.qa]
+accept = { independentChecks = 13 }
+role = "guided-implementation"
+bundles = ["delivery"]
+needs = ["code", "copy"]
+watch = ["test/export.test.mjs"]
+instruction = "Run the project's acceptance checks in isolation. Return failures to their owners. Record the digest of the tested package."
+
+[tasks.review]
+accept = { decision = "GO" }
+role = "engineering"
+bundles = ["review"]
+needs = ["rules", "cohort", "consent", "code", "copy", "accounts", "campaign", "support", "qa"]
+docs = ["README.md", "docs/product/exports.md"]
+instruction = "Independently review the tested implementation, regression suite, help, announcement, recipients and support note. Check every promise against the approved record and consent. Report actionable blockers per owner or approve this exact package."

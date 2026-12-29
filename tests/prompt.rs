@@ -135,6 +135,42 @@ fn focused_handoff_respects_role_dependencies_privacy_and_drift() -> std::io::Re
     assert!(prompt.contains("ryvz read grill-me") && !prompt.contains("code-review"));
     assert!(focused("private", "grill-me", true).contains("Private notes"));
     focused("engineering", "copywriting", false);
+    let bundle = ryvz(
+        &root,
+        &[
+            "prompt",
+            "--task",
+            task[2],
+            "--role",
+            "engineering",
+            "--bundles",
+            "review",
+            "--skills",
+            "grill-me",
+        ],
+        true,
+    );
+    for id in ["code-review", "grill-me", "grilling"] {
+        assert_eq!(bundle.matches(&format!("ryvz read {id}`")).count(), 1);
+    }
+    ryvz(
+        &root,
+        &[
+            "prompt",
+            "--task",
+            task[2],
+            "--role",
+            "engineering",
+            "--bundles",
+            "publishing",
+        ],
+        false,
+    );
+    ryvz(
+        &root,
+        &["prompt", "--task", task[2], "--bundles", "missing"],
+        false,
+    );
     fs::write(root.join(".agents/skills/grilling/SKILL.md"), "edited")?;
     focused("engineering", "grill-me", false);
     Ok(())

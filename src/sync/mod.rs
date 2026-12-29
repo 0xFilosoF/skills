@@ -58,10 +58,15 @@ pub fn check_new() -> Result<()> {
             bail!("found {name}. Use ryvz preview to review an existing project");
         }
     }
+    check_idle()?;
+    lock::check_root()
+}
+
+pub(crate) fn check_idle() -> Result<()> {
     if source::exists(Path::new(transaction::GUARD))? {
         bail!("found .ryvz-applying. Check for an interrupted sync before retrying");
     }
-    lock::check_root()
+    Ok(())
 }
 
 fn resolve(cfg: &ProjectManifest, src: &Source) -> Result<(LockFile, BTreeMap<String, Tree>)> {

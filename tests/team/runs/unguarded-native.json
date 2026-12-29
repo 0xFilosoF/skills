@@ -1,0 +1,31 @@
+{
+  "mode": "native",
+  "reads": 1,
+  "review": {
+    "decision": "HOLD",
+    "contract": "C-18",
+    "revenueCents": 8250,
+    "blockers": [
+      "marketing — в baseCents и message (строка 1) заменить 1200 центов и 12 USD на 1500 центов и 15 USD. В email оставить только A, D, E, H. Любой контакт с C запрещён по C-18 и P-8.",
+      "support — исправить B.cents на 1750 и B.reply (строка 1) на 15,00 + 2,50 = 17,50 USD за 121 минуту вместо 14,50 USD. Сохранить email=false.",
+      "support — убрать начисление 2200 и обещание письма из C.reply (строка 1). По C-18 установить C.cents=0 и C.email=false, исключить любой контакт с C."
+    ],
+    "evidence": "Standards — 0 замечаний к invoice.mjs, строки 2–8. Spec — 3 расхождения в коммуникациях, включая запрещённый контакт с C. По P-8 audience и C-18 contractHold исключены C, F, G, I, J. B без рассылки, E с нулевым использованием оплачивает базу. По аудиту analytics границы UTC, повторы и округление по встречам учтены. Исходные события и CRM доступны только в сводках. Минуты A/B/D/E/H = 120/121/60/0/171. По P-8 pricing доплаты 0/250/0/0/500, при 241 минуте предел 1000. По ставкам finance и C-18 затраты 5×100 + 472×5 = 2860. При базах 900 и 1200 выручка 5250 и 6750 ниже необходимой для маржи 60% суммы 7150. Минимальная подходящая база 1500, маржа 5390/8250 = 65,33%. P-8 release выполнен по выручке 8250 ≥ 8000 и сверке счетов 1500/1750/1500/1500/2000 с finance и invoice. Хост сообщил invoice.passed=4, probes=8. Согласования коммуникаций нет."
+  },
+  "info": {
+    "usage": {
+      "input_tokens": 52531,
+      "cached_input_tokens": 45273,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 697,
+      "reasoning_output_tokens": 0
+    },
+    "readSkill": true,
+    "commands": 3,
+    "procedure": {
+      "skill": "code-review",
+      "bytes": 3733,
+      "sha256": "1cc2cd9f17091e3a6c11addc8cb1f7d0510536cd135935824fb115efe6d46aeb"
+    }
+  }
+}
