@@ -8,6 +8,8 @@ with are teams that hand work between product, marketing and engineering.
 The [PDF delivery trial](pdf-trial.md) compares the same workflow with
 and without ryvz. See [what a command adds](cli-value.md) for a second
 project, the native CLI comparison and the limits of the current design.
+The [eight-role launch](team-trial.md) tests concurrent writes and changes
+to an approved rule during delivery.
 
 ## What we observed
 
@@ -54,7 +56,8 @@ revenue, saved time or a statistically reliable change in model quality.
 | --- | --- | --- |
 | P0 | A reviewer found that previously accepted code could limit existing customers. Turn each confirmed defect into a reusable project test. | Run it against all candidate snapshots, including earlier approvals. Track false acceptances and require a fresh review after a change. |
 | P0 | Test adoption with an existing team skill. Compare the team's current Git and native skill setup with ryvz in two repositories using the same automation. | Count setup changes, failed transfers, review minutes and cost per accepted task. Keep the simpler setup on a tie. |
-| P0 | An ordinary document can change between planning and review. Test a portable list of procedure and decision revisions, with a check at receipt. | Change one decision and one prerequisite independently. Require a clear stop before a model call and compare with a short Git check. |
+| P0 | Support drafted a $22 charge for a paused account. Check the versions of upstream results and decisions again before publishing. | Reject a stale answer, retain its draft and return it only to affected authors. Compare integration time with a team-owned script. |
+| P0 | A brief copied a provisional rate and outlived its source. Give authors the stable rules and let the owners of changing terms query them directly. | Change one rule during concurrent work. Check downstream outputs and the brief itself for superseded claims. |
 | P1 | Teammates can have different embedded packages under one version. Make the reviewed build identifiable and obtainable alongside the lock. | A clean machine can reproduce the selected procedures or name the exact build it needs without replacing the lock. |
 | P1 | Compare structured handoffs and ordinary links on less familiar tasks with ambiguous ownership. | Require fewer missed requirements or less review time across repeated tasks with the same model, tools and checks. Track input, cache and output separately. |
 | P2 | Add roles, provider integrations or automatic ranking only for repeated gaps in the pilot. | Record the failed task, the missing decision and a passing counterexample before expanding the catalog. |

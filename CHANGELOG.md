@@ -4,6 +4,8 @@
 
 ### Added
 
+- [Replay a team launch](docs/team-trial.md) with parallel authors, a contract
+  change, rejected drafts and an optional Rift integration check.
 - Compare plain skill links and ryvz in a [PDF delivery trial](docs/pdf-trial.md).
   Reproduce an incorrect quota refusal and its repair offline. Live model runs are optional.
 

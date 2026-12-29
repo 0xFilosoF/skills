@@ -25,14 +25,14 @@ export class Board {
     return row
   }
 
-  read(session, owner) {
+  read(session, owner, scoped = false) {
     const view = {}
     for (const [k, row] of Object.entries(this.latest)) {
-      if (this.current(k)) view[k] = row
+      if (this.current(k) && (!scoped || dependencies[owner].includes(k))) view[k] = row
     }
     const seen = Object.fromEntries(Object.entries(view).map(([k, row]) => [k, row.version]))
     this.reads.set(session, { owner, seen })
-    this.emit({ action: 'read', session, owner, seen })
+    this.emit({ action: 'read', session, owner, seen, scoped })
     return view
   }
 

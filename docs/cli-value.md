@@ -92,6 +92,10 @@ about adoption, willingness to pay or responsiveness to contributors.
 | Selection and evaluation | [mhingston/skillrouter (10-01)](https://github.com/mhingston/skillrouter/commit/a90423bb211cfbe390f530fccbc69c18e6a60407), [google/skill-reach (12-20)](https://github.com/google/skill-reach/commit/aa9bd3cc847827bc29963320ce227c9ee7c23d72) |
 | Team workflows | [danh121097/squad-skills (12-02)](https://github.com/danh121097/squad-skills/commit/668aa268c52315abc0f5c007ec4997b1daa1530b), [JsonLee12138/agent-team (03-22)](https://github.com/JsonLee12138/agent-team/commit/4418944aaff7696bfb2cec18db747ade50817966), [bmad-code-org/BMAD-METHOD (12-23)](https://github.com/bmad-code-org/BMAD-METHOD/commit/2047f07bc848a1f92fa28790237092cf3d260427), [github/spec-kit (12-22)](https://github.com/github/spec-kit/commit/571736d35db0f0611f2faf90bc0703f2eb632670), [Fission-AI/OpenSpec (12-29)](https://github.com/Fission-AI/OpenSpec/commit/7c853de78c51fc31a2728296f38eae754b9798d5) |
 
+The [parallel team trial](team-trial.md) tests one of these boundaries with
+eight participants. It includes a real Rift workspace check and four
+independent shared journals.
+
 ## Decision for the next pilot
 
 Start with a team that already maintains its own instructions and uses more

@@ -31,7 +31,8 @@ adapters. Terminal and installer tests run on Unix. CI tests Rust on Linux,
 macOS and Windows.
 
 The [PDF delivery tests](tests/pdf/README.md) replay a reviewed sample
-offline. The separate live evaluation consumes model usage and stays out of CI.
+offline. The [parallel team trial](tests/team/README.md) replays four
+synthetic journals. Both live evaluations consume model usage and stay out of CI.
 
 For a quick loop, use `cargo test --locked` or build with `cargo build --locked`
 and run `python3 tests/terminal.py`. Use an empty temporary project for manual
