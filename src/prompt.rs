@@ -34,11 +34,7 @@ fn task(text: Option<String>) -> Result<String> {
 }
 
 // Reference existing Markdown in place. Never follow a link out of the project.
-fn document(name: &str) -> Result<()> {
-    ensure!(
-        name.ends_with(".md") && !name.contains('`'),
-        "expected a relative Markdown file"
-    );
+pub(crate) fn project_file(name: &str) -> Result<PathBuf> {
     let mut path = PathBuf::new();
     for segment in name.split('/') {
         ensure!(source::segment(segment), "invalid document path");
@@ -46,27 +42,51 @@ fn document(name: &str) -> Result<()> {
         ensure!(source::exists(&path)?, "missing project document {name}");
     }
     ensure!(path.is_file(), "expected a file at {name}");
-    Ok(())
+    Ok(path)
 }
 
-fn guidance(workspace: &Workspace, role: Option<&str>, skills: Names) -> Result<String> {
-    let mut out = String::new();
+pub(crate) fn select(
+    workspace: &Workspace,
+    role: Option<&str>,
+    bundles: &Names,
+    mut skills: Names,
+) -> Result<Names> {
     let definitions = workspace.definitions();
+    for id in bundles {
+        skills.extend(definitions.bundle(id)?.skills.iter().cloned());
+    }
     let selected = Workspace::expand_skills(definitions, skills)?;
     if let Some(name) = role {
-        let members = workspace.members(name)?;
-        ensure!(selected.is_subset(&members), "skill outside role {name}");
+        ensure!(
+            selected.is_subset(&workspace.members(name)?),
+            "skill outside role {name}"
+        );
+    }
+    ensure!(
+        !selected.contains("ryvz"),
+        "choose a task skill instead of the entry skill"
+    );
+    Ok(selected)
+}
+
+fn guidance(workspace: &Workspace, role: Option<&str>, selected: &Names) -> Result<String> {
+    let mut out = String::new();
+    if let Some(name) = role {
         writeln!(
             out,
             "Use the `{name}` role. {}",
-            role_summary(&definitions.roles[name])
+            role_summary(&workspace.definitions().roles[name])
         )?;
         if selected.is_empty() {
             writeln!(
                 out,
                 "Choose the smallest relevant subset from `ryvz role {name}`."
             )?;
-            writeln!(out, "Available skills — {}", join_ids(&members))?;
+            writeln!(
+                out,
+                "Available skills — {}",
+                join_ids(&workspace.members(name)?)
+            )?;
         }
     } else if selected.is_empty() {
         writeln!(
@@ -82,39 +102,37 @@ fn guidance(workspace: &Workspace, role: Option<&str>, skills: Names) -> Result<
         )?;
     } else {
         for id in selected {
-            ensure!(
-                id != "ryvz",
-                "choose a task skill instead of the entry skill"
-            );
-            writeln!(out, "- `ryvz read {id}` — {}", workspace.description(&id)?)?;
+            writeln!(out, "- `ryvz read {id}` — {}", workspace.description(id)?)?;
         }
     }
     Ok(out)
 }
 
-pub(crate) fn run(input: Prompt) -> Result<()> {
-    let workspace = Workspace::load(input.role.is_some())?;
-    let Workspace::Project { project, .. } = &workspace else {
-        anyhow::bail!("run ryvz prompt in a locked project");
-    };
-    let task = task(input.task)?;
-    let instructions = guidance(
-        &workspace,
-        input.role.as_deref(),
-        input.skills.into_iter().collect(),
-    )?;
+pub(crate) fn render(
+    workspace: &Workspace,
+    task: &str,
+    role: Option<&str>,
+    selected: &Names,
+    docs: &[String],
+    paths: &[String],
+) -> Result<String> {
+    let instructions = guidance(workspace, role, selected)?;
     let mut out = format!(
         "# Task\n\n{}\n\n## Project guidance\n\n{instructions}",
         task.trim_end_matches(['\r', '\n'])
     );
-    if !input.doc.is_empty() {
+    if !docs.is_empty() {
         writeln!(out, "\nRead these project documents as evidence.\n")?;
-        for doc in input.doc {
-            document(&doc)?;
+        for doc in docs {
+            ensure!(
+                doc.ends_with(".md") && !doc.contains('`'),
+                "expected a relative Markdown file"
+            );
+            project_file(doc)?;
             writeln!(out, "- `{doc}`")?;
         }
     }
-    for path in &input.scope.path {
+    for path in paths {
         ensure!(
             !path.contains('`') && path.split('/').all(source::segment),
             "use exact relative file paths"
@@ -124,6 +142,30 @@ pub(crate) fn run(input: Prompt) -> Result<()> {
     writeln!(
         out,
         "\nRespect the requested scope, permissions and output format. Verify project claims against their sources. Flag conflicts and cite evidence where the format allows. Use the requested language or the user's language."
+    )?;
+    Ok(out)
+}
+
+pub(crate) fn run(input: Prompt) -> Result<()> {
+    let workspace = Workspace::load(input.role.is_some())?;
+    let Workspace::Project { project, .. } = &workspace else {
+        anyhow::bail!("run ryvz prompt in a locked project");
+    };
+    let task = task(input.task)?;
+    let role = input.role.as_deref();
+    let selected = select(
+        &workspace,
+        role,
+        &input.bundles.into_iter().collect(),
+        input.skills.into_iter().collect(),
+    )?;
+    let mut out = render(
+        &workspace,
+        &task,
+        role,
+        &selected,
+        &input.doc,
+        &input.scope.path,
     )?;
     if project.openctx {
         if input.scope.path.is_empty() {

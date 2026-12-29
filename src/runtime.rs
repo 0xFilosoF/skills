@@ -79,9 +79,19 @@ fn hint(client: &str) -> Result<Value> {
     }
     let workspace = Workspace::open()?;
     let cmd = "ryvz";
-    let instructions = include_str!("../hooks/guidance.md")
+    let mut instructions = include_str!("../hooks/guidance.md")
         .trim()
         .replace("{cli}", cmd);
+    // The host may name a flow explicitly. Never load its private state, run
+    // an adapter or invoke openctx during automatic discovery.
+    if matches!(workspace, Workspace::Project { .. })
+        && let Ok(name) = std::env::var("RYVZ_FLOW")
+        && crate::config::valid(&name)
+    {
+        instructions.push_str(&format!(
+            "\nFor assigned work in `{name}`, inspect `ryvz flow status {name}` and read the current task before editing. Check `ryvz flow check {name}` before reporting completion."
+        ));
+    }
     let rich = format!("{instructions}\n{}", index(&workspace)?);
     let hint = if rich.len() <= 2048 {
         rich

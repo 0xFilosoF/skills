@@ -105,14 +105,38 @@ pub(crate) fn run(query: Context) -> Result<()> {
 /// Called only for a checked project with openctx enabled and explicit paths.
 /// Keep the user's prompt out of the child process. Do not emit partial handoffs.
 pub(crate) fn evidence(scope: FileScope) -> Result<String> {
+    pack(scope, None, "md")
+}
+
+/// Keep all delivered evidence and trust decisions. The query timestamp alone
+/// changes on every call, even when the reviewed records are identical.
+pub(crate) fn packet(scope: FileScope, role: Option<String>) -> Result<serde_json::Value> {
+    let mut packet: serde_json::Value = serde_json::from_str(&pack(scope, role, "json")?)?;
+    ensure!(
+        packet["schema"] == "packet.v1"
+            && packet["outcome"] == "ok"
+            && packet["snapshot_id"]
+                .as_str()
+                .is_some_and(|id| !id.is_empty())
+            && packet["items"].is_array(),
+        "expected an openctx 0.3 evidence packet"
+    );
+    packet
+        .as_object_mut()
+        .context("missing evidence")?
+        .remove("as_of");
+    Ok(packet)
+}
+
+fn pack(scope: FileScope, role: Option<String>, format: &str) -> Result<String> {
     let output = command(Context::Pack {
         scope,
-        role: None,
+        role,
         task: None,
         task_file: None,
         require: vec![],
         explain: true,
-        format: "md".into(),
+        format: format.into(),
     })?
     .stderr(Stdio::inherit())
     .output()
