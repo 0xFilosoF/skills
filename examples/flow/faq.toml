@@ -1,0 +1,28 @@
+# In a new directory run ryvz init --minimal --roles product,marketing,engineering
+version = 1
+goal = "Prepare a theatre refund FAQ and a matching box office rule. Do not publish."
+
+[inputs]
+days = 14
+venue = "Lyric Theatre"
+
+[tasks.faq]
+instruction = "Write the refund window in days before the show. Include the venue name."
+role = "marketing"
+skills = ["writing-clearly-and-concisely"]
+needs = ["days", "venue"]
+artifacts = { text = "help/refunds.md" }
+
+[tasks.policy]
+instruction = "Record the minimum number of days before a show for a full refund."
+role = "product"
+skills = ["prioritize-assumptions"]
+needs = ["days"]
+artifacts = { text = "box-office.txt" }
+
+[tasks.review]
+instruction = "Compare both documents to the approved window. Return discrepancies to their authors."
+role = "engineering"
+bundles = ["review"]
+needs = ["faq", "policy", "days", "venue"]
+accept = { approved = true }

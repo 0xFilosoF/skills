@@ -1,6 +1,7 @@
 //! Local, resumable handoffs between independent processes in one locked project.
 
 mod plan;
+mod receipt;
 mod runner;
 mod state;
 mod store;
@@ -12,6 +13,7 @@ use {
     },
     anyhow::{Context, Result, ensure},
     plan::Plan,
+    receipt::Receipt,
     serde::{Serialize, de::DeserializeOwned},
     serde_json::{Value, json},
     state::{Outcome, Reply, State, Status, Ticket, View},
@@ -40,6 +42,9 @@ fn print(data: impl Serialize) -> Result<()> {
 
 pub(crate) fn run(command: Flow) -> Result<()> {
     match command {
+        Flow::Example => Ok(crate::cli::write_stdout(include_str!(
+            "../../examples/flow/faq.toml"
+        ))?),
         Flow::Start { name, plan } => {
             let raw = source::text(&prompt::project_file(&plan)?)?;
             ensure!(raw.len() <= 256 * 1024, "plan exceeds 256 KiB");
@@ -52,18 +57,31 @@ pub(crate) fn run(command: Flow) -> Result<()> {
                 Store::new(name).read(|_, view| Ok(serde_json::to_value(&view.status)?))?;
             print(status)
         }
-        Flow::Check { name, expect } => {
-            let snapshot = Store::new(name).read(|_, view| {
-                view.status
-                    .snapshot
-                    .clone()
-                    .context("flow incomplete. Inspect flow status for pending work")
+        Flow::Check {
+            name,
+            expect,
+            export,
+        } => {
+            let accepted = Store::new(name).read(|state, view| {
+                let accepted = view
+                    .receipt
+                    .as_ref()
+                    .context("flow incomplete. Inspect flow status for pending work")?;
+                ensure!(
+                    expect.is_none_or(|id| id == accepted.snapshot),
+                    "acceptance snapshot changed"
+                );
+                if let Some(out) = export {
+                    receipt::export(&out, state.files()?)?;
+                }
+                Ok(accepted.clone())
             })?;
-            ensure!(
-                expect.is_none_or(|id| id == snapshot),
-                "acceptance snapshot changed"
-            );
-            print(json!({"snapshot":snapshot}))
+            print(accepted)
+        }
+        Flow::Verify { expect } => {
+            let accepted: Receipt = read_json(io::stdin().lock())?;
+            let count = accepted.verify(&expect)?;
+            print(json!({"snapshot":expect,"verified":count}))
         }
         Flow::Read { name, task } => {
             let store = Store::new(name);

@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { exec, files, fixture, task, verify } from '../pdf/fixture.mjs'
+import { example, exec, files, fixture, task, verify } from '../pdf/fixture.mjs'
 
 const [mode, directory, option] = process.argv.slice(2)
 if (!['--live','--offline'].includes(mode) || !directory || (option && option !== '--context')) {
@@ -98,8 +98,14 @@ const git = (...args) => exec(app,'git',['-c','core.hooksPath=/dev/null',...args
 git('init','-q')
 git('add','.')
 git('-c','user.name=Fixture','-c','user.email=test@example.invalid','commit','-qm','Before quota')
-const body = [code.source, code.tests, copy.help, copy.announcement]
-for (const [i,file] of [...files.code,...files.copy].entries()) writeFileSync(join(app,file), body[i])
+const ready = join(out,'ready')
+const receipt = flow('check','launch','--expect',snapshot,'--export',ready)
+assert.deepEqual(Object.keys(receipt.files).sort(),[...files.code,...files.copy].sort())
+for (const file of Object.keys(receipt.files)) cpSync(join(ready,file),join(app,file))
+const transferred = exec(app, bin, ['flow','verify','--expect',snapshot], {env,input: JSON.stringify(receipt)})
+assert.equal(JSON.parse(transferred).verified, 4)
+writeFileSync(join(out,'receipt.json'), JSON.stringify(receipt,null,2)+'\n', {mode:0o600})
+if (!live) assert.deepEqual(code, example(true).code)
 const check = verify(app,live,true)
 assert.deepEqual([...check.code,...check.copy],[])
 git('add','.')

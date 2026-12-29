@@ -114,6 +114,10 @@ fn dispatch(action: Action) -> Result<()> {
             | Hooks(_)
             | Tools
             | Flow { root: Some(_), .. }
+            | Flow {
+                command: args::Flow::Verify { .. } | args::Flow::Example,
+                ..
+            }
     ) {
         workspace::locate()?;
     }

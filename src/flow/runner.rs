@@ -21,7 +21,13 @@ fn invoke(command: &[OsString], ticket: &Ticket, timeout: Duration) -> Result<Re
     serde_json::to_writer(&mut input, &ticket.packet)?;
     input.rewind()?;
     let mut output = tempfile::tempfile()?;
-    let mut child = Command::new(&command[0])
+    let mut adapter = Command::new(&command[0]);
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        adapter.process_group(0);
+    }
+    let mut child = adapter
         .args(&command[1..])
         .stdin(input)
         .stdout(output.try_clone()?)
@@ -34,6 +40,11 @@ fn invoke(command: &[OsString], ticket: &Ticket, timeout: Duration) -> Result<Re
             break;
         }
         if start.elapsed() >= timeout || output.metadata()?.len() > LIMIT {
+            #[cfg(unix)]
+            {
+                use rustix::process::{Pid, Signal, kill_process_group};
+                let _ = kill_process_group(Pid::from_child(&child), Signal::KILL);
+            }
             let _ = child.kill();
             child.wait()?;
             bail!("adapter exceeded its time or output limit");

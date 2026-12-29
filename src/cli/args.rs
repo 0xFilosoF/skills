@@ -61,6 +61,9 @@ pub(crate) enum Action {
     )]
     Prompt(Prompt),
     /// Coordinate local tasks, verify shared inputs and route revisions.
+    #[command(
+        after_help = "Try in an empty directory\n  ryvz init --minimal --roles product,marketing,engineering\n  ryvz flow example > faq.toml\n  ryvz flow start tickets --plan faq.toml\n  ryvz flow read tickets faq\n\nUse one dispatcher per flow. A manual read does not reserve work."
+    )]
     Flow {
         /// Explicit project that owns the shared state, including from another worktree.
         #[arg(long, global = true, value_name = "DIR")]
@@ -111,6 +114,8 @@ pub(crate) enum Action {
 
 #[derive(Subcommand)]
 pub(crate) enum Flow {
+    /// Print a starter plan in TOML. Select the product, marketing and engineering roles.
+    Example,
     /// Validate and start a named flow from a project-relative TOML plan.
     Start {
         #[arg(value_parser = id)]
@@ -130,15 +135,24 @@ pub(crate) enum Flow {
         /// Refuse a different revision even if all tasks are current again.
         #[arg(long)]
         expect: Option<String>,
+        /// Write only declared text files under a new directory. Requires a pinned snapshot.
+        #[arg(long, requires = "expect", value_name = "NEW_DIR")]
+        export: Option<std::path::PathBuf>,
     },
-    /// Prepare a ready task with its verified instructions, inputs and read receipt.
+    /// Compare local files with an acceptance receipt on stdin, even in a fresh checkout.
+    Verify {
+        /// Snapshot recorded by the trusted reviewer or build system.
+        #[arg(long)]
+        expect: String,
+    },
+    /// Read a task with its verified instructions and inputs. Does not reserve the task.
     Read {
         #[arg(value_parser = id)]
         name: String,
         #[arg(value_parser = id)]
         task: String,
     },
-    /// Fetch one current result or shared input, or inspect a rejected draft.
+    /// Fetch a current result or shared input, or inspect the latest rejected draft.
     Get {
         #[arg(value_parser = id)]
         name: String,
@@ -160,6 +174,11 @@ pub(crate) enum Flow {
         revision: u64,
     },
     /// Submit a JSON value or a request for corrections on stdin against one read.
+    #[command(after_help = r#"Examples on stdin
+  {"value":{"text":"Reviewed FAQ\n"}}
+  {"return":{"faq":"Match the approved refund period."}}
+
+Use the fields in the packet's artifacts and accept maps. A stale result is rejected."#)]
     Submit {
         #[arg(value_parser = id)]
         name: String,

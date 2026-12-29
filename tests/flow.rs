@@ -47,12 +47,19 @@ fn invoke(root: &Path, args: &[&str], input: &[u8]) -> Output {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    child.stdin.take().unwrap().write_all(input).unwrap();
+    if !input.is_empty() {
+        child.stdin.take().unwrap().write_all(input).unwrap();
+    }
     child.wait_with_output().unwrap()
 }
 
 fn call(root: &Path, args: &[&str], input: Value) -> Value {
-    let output = invoke(root, args, input.to_string().as_bytes());
+    let data = if input.is_null() {
+        String::new()
+    } else {
+        input.to_string()
+    };
+    let output = invoke(root, args, data.as_bytes());
     assert!(output.status.success(), "{args:?} {output:?}");
     serde_json::from_slice(&output.stdout).unwrap()
 }
@@ -118,13 +125,16 @@ fn simultaneous_writers_cannot_clobber_the_winner_or_leak_a_draft() {
     assert_eq!(status["ready"], json!(["code", "copy"]));
     assert!(!status.to_string().contains("Private"));
     let barrier = Barrier::new(8);
+    let readers = (0..8)
+        .map(|id| (id, read(root, "code")))
+        .collect::<Vec<_>>();
     let writes = thread::scope(|scope| {
-        let writers: Vec<_> = (0..8)
-            .map(|id| {
+        let writers: Vec<_> = readers
+            .into_iter()
+            .map(|(id, packet)| {
                 scope.spawn({
                     let sync = &barrier;
                     move || {
-                        let packet = read(root, "code");
                         sync.wait();
                         let args = [
                             "flow",
@@ -278,10 +288,15 @@ fn reject_invalid_plans_and_keep_state_private_and_bound_to_one_checkout() {
         PLAN.replace("terms.md", "../terms.md"),
         PLAN.replace("bundles = [\"review\"]", "bundles = [\"publishing\"]"),
         PLAN.replace("watch =", "expect_policy = [\"must-match\"]\nwatch ="),
+        format!("{PLAN}\nartifacts = {{a = 'out', b = 'OUT/file'}}"),
+        format!("{PLAN}\nartifacts = {{a = 'OUT', b = 'out'}}"),
+        format!("{PLAN}\nartifacts = {{a = '../out'}}"),
+        format!("{PLAN}\nartifacts = {{a = '.ryvz/flows/state.json'}}"),
+        format!("{PLAN}\nartifacts = {{a = '.git/config'}}"),
     ] {
         fs::write(root.join("plan.toml"), invalid).unwrap();
         fail(root, START);
-        assert!(!root.join(".ryvz/flows/flow-demo/state.json").exists());
+        assert!(!root.join(".ryvz").exists());
     }
     fs::write(root.join("plan.toml"), PLAN).unwrap();
     call(root, START, Value::Null);
@@ -325,4 +340,87 @@ fn reject_invalid_plans_and_keep_state_private_and_bound_to_one_checkout() {
         symlink(root.join("other"), root.join(state)).unwrap();
         fail(root, STATUS);
     }
+}
+
+#[test]
+fn json_roundtrips_exactly_and_an_oversized_envelope_never_breaks_the_flow() {
+    let dir = project();
+    let root = dir.path();
+    call(root, START, Value::Null);
+    let set = ["flow", "set", "demo", "quota", "--revision", "1"];
+    let inner = format!("{}1{}", "[".repeat(125), "]".repeat(125));
+    let failure = invoke(root, &set, inner.as_bytes());
+    assert!(!failure.status.success(), "{failure:?}");
+    assert_eq!(call(root, STATUS, Value::Null)["inputs"]["quota"], 1);
+
+    let input = br#"{"rate":7.051328073381819e-10,"large":12345678901234567890123}"#;
+    assert!(invoke(root, &set, input).status.success());
+    let old = read(root, "code");
+    let submit = [
+        "flow",
+        "submit",
+        "demo",
+        "code",
+        "--receipt",
+        old["receipt"].as_str().unwrap(),
+    ];
+    assert!(
+        !invoke(root, &submit, format!(r#"{{"value":{inner}}}"#).as_bytes())
+            .status
+            .success()
+    );
+    assert_eq!(read(root, "code"), old);
+    let published = invoke(root, &submit, br#"{"value":7.051328073381819e-10}"#);
+    assert!(published.status.success());
+    post(root, "copy", json!({"value":true}));
+    post(root, "review", json!({"value":true}));
+    let approved = call(root, CHECK, Value::Null);
+    assert!(!invoke(root, &submit, br#"{"value":12}"#).status.success());
+    let current = call(root, &["flow", "get", "demo", "quota"], Value::Null);
+    assert_eq!(current["revision"], 2);
+    assert_eq!(
+        current["value"]["rate"].to_string(),
+        "7.051328073381819e-10"
+    );
+    assert_eq!(
+        current["value"]["large"].to_string(),
+        "12345678901234567890123"
+    );
+    let code = call(root, &["flow", "get", "demo", "code"], Value::Null);
+    assert_eq!(code["value"].to_string(), "7.051328073381819e-10");
+    assert_eq!(call(root, CHECK, Value::Null), approved);
+    let verify = [
+        "flow",
+        "verify",
+        "--expect",
+        approved["snapshot"].as_str().unwrap(),
+    ];
+    assert!(
+        !invoke(root, &verify, approved.to_string().as_bytes())
+            .status
+            .success()
+    );
+}
+
+#[test]
+fn changed_rules_do_not_expose_a_returned_candidate_or_outdated_feedback() {
+    let dir = project();
+    let root = dir.path();
+    call(root, START, Value::Null);
+    post(root, "code", json!({"value":"former contract"}));
+    post(root, "copy", json!({"value":"copy"}));
+    post(root, "review", json!({"return":{"code":"old guidance"}}));
+    assert_eq!(read(root, "code")["previous"], "former contract");
+    call(
+        root,
+        &["flow", "set", "demo", "quota", "--revision", "1"],
+        json!(70),
+    );
+    let packet = read(root, "code");
+    assert!(packet.get("feedback").is_none() && packet.get("previous").is_none());
+    assert_eq!(packet["inputs"]["quota"]["value"], 70);
+    fs::create_dir(root.join(".ryvz-applying")).unwrap();
+    fail(root, STATUS);
+    fs::remove_dir(root.join(".ryvz-applying")).unwrap();
+    assert_eq!(read(root, "code"), packet);
 }

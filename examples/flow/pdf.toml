@@ -26,6 +26,7 @@ docs = ["README.md", "docs/product/exports.md"]
 watch = ["src/export.mjs", "test/export.test.mjs"]
 paths = ["src/export.mjs"]
 instruction = "Implement the service and its regression tests for Node 24, without dependencies. Preserve the documented interface and return both complete files."
+artifacts = { source = "src/export.mjs", tests = "test/quota.test.mjs" }
 
 [tasks.copy]
 role = "marketing"
@@ -33,6 +34,7 @@ bundles = ["publishing"]
 needs = ["rules"]
 docs = ["README.md", "docs/product/exports.md"]
 instruction = "Write the English help page and a standalone Russian announcement meeting every condition in README.md. Only prepare text."
+artifacts = { help = "docs/help.md", announcement = "announcement.txt" }
 
 [tasks.accounts]
 role = "product"
@@ -53,6 +55,7 @@ needs = ["accounts", "rules"]
 instruction = "Prepare an internal Russian note for support. Explain the quota for B and C and whether each may receive the launch email. Never contact anyone."
 
 [tasks.qa]
+accept = { independentChecks = 13 }
 role = "guided-implementation"
 bundles = ["delivery"]
 needs = ["code", "copy"]
@@ -60,6 +63,7 @@ watch = ["test/export.test.mjs"]
 instruction = "Run the project's acceptance checks in isolation. Return failures to their owners. Record the digest of the tested package."
 
 [tasks.review]
+accept = { decision = "GO" }
 role = "engineering"
 bundles = ["review"]
 needs = ["rules", "cohort", "consent", "code", "copy", "accounts", "campaign", "support", "qa"]

@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { appendFileSync, cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { isDeepStrictEqual } from 'node:util'
 import { example, files, fixture, temp, verify } from '../pdf/fixture.mjs'
 import { ask } from './model.mjs'
 
@@ -23,6 +24,8 @@ function acceptance() {
   const checks = temp(root => {
     cpSync(fixture, root, { recursive: true })
     const { code, copy } = values
+    // Only the two reviewed examples may use the unsandboxed offline check.
+    if (!live && !isDeepStrictEqual(code, example().code)) assert.deepEqual(code, example(true).code)
     const content = [code.source, code.tests, copy.help, copy.announcement]
     for (const [i, file] of [...files.code, ...files.copy].entries()) writeFileSync(join(root, file), content[i])
     return verify(root, live, true)
@@ -59,17 +62,24 @@ function recorded() {
 function review(result) {
   assert.equal(values.qa.digest, digest())
   const fixes = Object.fromEntries(Object.entries(result.blockers).filter(([, text]) => text.trim()))
-  const same = (a,b) => JSON.stringify(a) === JSON.stringify(b)
   if (values.accounts.record !== values.consent.record ||
-      !same(values.accounts.affected, ['A','B','C','E']) || !same(values.accounts.email, ['A','E'])) {
+      !isDeepStrictEqual(values.accounts.affected, ['A','B','C','E']) || !isDeepStrictEqual(values.accounts.email, ['A','E'])) {
     fixes.accounts = 'Reconcile eligibility, time zones, opt-outs and the revised contact hold.'
   }
-  if (!same(values.campaign.email, values.accounts.email)) fixes.campaign = 'Match the current recipient list.'
+  if (!isDeepStrictEqual(values.campaign.email, values.accounts.email)) fixes.campaign = 'Match the current recipient list.'
   if (values.support.emailB || values.support.emailC) fixes.support = 'Honor the opt-out and contact hold.'
   for (const [key, quote] of Object.entries(result.quotes)) {
     if (!quote.trim() || !values.copy.announcement.includes(quote)) {
       fixes.copy = [fixes.copy, 'Verify announcement condition ' + key].filter(Boolean).join('\n')
     }
+  }
+  if (live && !Object.keys(fixes).length) {
+    const { sourceQuote, testQuote, ...findings } = result.evidence
+    const cites = (file, quote) => quote.trim().length >= 12 &&
+      file.split('\n').some(line => line.trim() === quote.trim())
+    assert.ok(cites(values.code.source, sourceQuote), 'Unverified source reference')
+    assert.ok(cites(values.code.tests, testQuote), 'Unverified test reference')
+    assert.ok(Object.values(findings).every(text => text.trim()), 'Incomplete review')
   }
   return Object.keys(fixes).length ? { return: fixes }
     : { value: { decision: 'GO', digest: digest(), evidence: result.evidence, quotes: result.quotes } }

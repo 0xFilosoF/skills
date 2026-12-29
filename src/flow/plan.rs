@@ -5,13 +5,13 @@ use {
     crate::{
         cli::FileScope,
         config::{Names, valid},
-        context, hash, prompt, source,
+        context, hash, lock, prompt, source, sync,
         workspace::Workspace,
     },
     anyhow::{Context, Result, ensure},
     serde::{Deserialize, Serialize},
     serde_json::{Value, json},
-    std::{fs, path::Path},
+    std::{collections::BTreeMap, path::Path},
 };
 
 #[derive(Serialize, Deserialize)]
@@ -39,6 +39,10 @@ pub(super) struct Task {
     docs: Vec<String>,
     #[serde(default)]
     watch: Vec<String>,
+    #[serde(default, skip_serializing_if = "Map::is_empty")]
+    artifacts: Map<String>,
+    #[serde(default, skip_serializing_if = "Map::is_empty")]
+    accept: Map<Value>,
     #[serde(default)]
     paths: Vec<String>,
     #[serde(default)]
@@ -62,6 +66,7 @@ impl Plan {
             );
             known.insert(key.clone());
         }
+        let mut files = Names::new();
         for (key, task) in &self.tasks {
             ensure!(
                 valid(key) && !task.instruction.trim().is_empty(),
@@ -71,6 +76,38 @@ impl Plan {
                 ensure!(
                     self.tasks.contains_key(id) || known.contains(id),
                     "unknown dependency {id} for {key}"
+                );
+            }
+            for (field, expected) in &task.accept {
+                ensure!(
+                    !field.trim().is_empty()
+                        && field.len() <= 128
+                        && (expected.is_string() || expected.is_boolean() || expected.is_number())
+                        && !task.artifacts.contains_key(field),
+                    "invalid acceptance condition for {key}"
+                );
+            }
+            for (field, file) in &task.artifacts {
+                ensure!(
+                    !field.trim().is_empty()
+                        && field.len() <= 128
+                        && file.len() <= 240
+                        && file.split('/').all(source::segment)
+                        && !internal(file),
+                    "invalid artifact in {key}"
+                );
+                ensure!(
+                    files.insert(file.to_lowercase()),
+                    "duplicate artifact {file}"
+                );
+            }
+        }
+        ensure!(files.len() <= 128, "at most 128 artifacts per flow");
+        for file in &files {
+            for (end, _) in file.match_indices('/') {
+                ensure!(
+                    !files.contains(&file[..end]),
+                    "artifact used as a directory: {file}"
                 );
             }
         }
@@ -88,13 +125,77 @@ impl Plan {
     }
 }
 
+fn internal(file: &str) -> bool {
+    file.split('/')
+        .next()
+        .is_some_and(|s| s.eq_ignore_ascii_case(".ryvz"))
+}
+
+type EvidenceScope = (Option<String>, Vec<String>, Vec<String>);
+
+/// One observation per distinct file or evidence scope in this view.
+/// A second pass catches files edited after their first read while other
+/// dependencies were being resolved. Shared CLI state has its own lock.
+#[derive(Default)]
+pub(super) struct Sources {
+    files: Map<String>,
+    skills: Names,
+    packets: BTreeMap<EvidenceScope, Value>,
+}
+
+impl Sources {
+    pub fn confirm(&self, workspace: &Workspace) -> Result<()> {
+        let lock = workspace.lock()?;
+        for (path, expected) in &self.files {
+            ensure!(
+                hash::file(&prompt::project_file(path)?)? == *expected,
+                "file changed during flow check: {path}. Retry with stable inputs"
+            );
+        }
+        for id in &self.skills {
+            if lock.disk(id).is_some() {
+                lock::verified(lock, id)?;
+            }
+        }
+        ensure!(
+            Workspace::load(false)?.lock()? == lock,
+            "project changed during flow check"
+        );
+        sync::check_idle()
+    }
+}
+
 pub(super) struct Material {
     pub basis: Map<String>,
     pub data: Value,
 }
 
 impl Task {
-    pub fn prepare(&self, workspace: &Workspace, goal: &str) -> Result<Material> {
+    pub fn checked_files<'a>(&'a self, value: &'a Value) -> Result<Vec<(&'a str, &'a str)>> {
+        for (field, expected) in &self.accept {
+            ensure!(
+                value.get(field) == Some(expected),
+                "acceptance condition failed for {field}. Return actionable findings to the owner or resolve the blocker"
+            );
+        }
+        self.artifacts
+            .iter()
+            .map(|(field, path)| {
+                let content = value
+                    .get(field)
+                    .and_then(Value::as_str)
+                    .with_context(|| format!("expected text field {field} for artifact {path}"))?;
+                Ok((path.as_str(), content))
+            })
+            .collect()
+    }
+
+    pub fn prepare(
+        &self,
+        workspace: &Workspace,
+        goal: &str,
+        sources: &mut Sources,
+    ) -> Result<Material> {
         let Workspace::Project { project, lock, .. } = workspace else {
             anyhow::bail!("flows require a locked project");
         };
@@ -121,31 +222,53 @@ impl Task {
         for id in ids {
             let text = workspace.read(&id, "SKILL.md")?;
             let digest = &lock.items[&id].source_checksum;
+            sources.skills.insert(id.clone());
             basis.insert(format!("skill:{id}"), digest.clone());
             skills.insert(id, json!({"checksum": digest, "text": text}));
         }
         let mut documents = Map::new();
         for file in &self.docs {
+            ensure!(!internal(file), "cannot read flow state");
             let text = source::text(Path::new(file))?;
-            basis.insert(format!("doc:{file}"), hash::hash_bytes(text.as_bytes()));
+            let checksum = hash::hash_bytes(text.as_bytes());
+            let observed = sources
+                .files
+                .entry(file.clone())
+                .or_insert_with(|| checksum.clone());
+            ensure!(
+                observed == &checksum,
+                "document changed during flow check: {file}"
+            );
+            basis.insert(format!("doc:{file}"), checksum);
             documents.insert(file.clone(), text);
         }
         for file in &self.watch {
-            ensure!(!file.starts_with(".ryvz/"), "cannot watch flow state");
-            let path = prompt::project_file(file)?;
-            ensure!(
-                path.metadata()?.len() <= 16 * 1024 * 1024,
-                "watched file exceeds 16 MiB"
-            );
-            basis.insert(format!("file:{file}"), hash::hash_bytes(&fs::read(path)?));
+            ensure!(!internal(file), "cannot watch flow state");
+            if !sources.files.contains_key(file) {
+                let path = prompt::project_file(file)?;
+                sources.files.insert(file.clone(), hash::file(&path)?);
+            }
+            basis.insert(format!("file:{file}"), sources.files[file].clone());
         }
         let mut evidence = None;
         if project.openctx && !self.paths.is_empty() {
-            let scope = FileScope {
-                path: self.paths.clone(),
-                expect_policy: self.expect_policy.clone(),
+            let key = (
+                self.role.clone(),
+                self.paths.clone(),
+                self.expect_policy.clone(),
+            );
+            let packet = match sources.packets.entry(key) {
+                std::collections::btree_map::Entry::Occupied(entry) => entry.get().clone(),
+                std::collections::btree_map::Entry::Vacant(entry) => {
+                    let scope = FileScope {
+                        path: self.paths.clone(),
+                        expect_policy: self.expect_policy.clone(),
+                    };
+                    entry
+                        .insert(context::packet(scope, self.role.clone())?)
+                        .clone()
+                }
             };
-            let packet = context::packet(scope, self.role.clone())?;
             basis.insert(
                 "openctx".into(),
                 hash::hash_bytes(&serde_json::to_vec(&packet)?),
@@ -160,6 +283,7 @@ impl Task {
         let data = json!({
             "role": self.role, "bundles": self.bundles, "prompt": prompt,
             "skills": skills, "documents": documents, "evidence": evidence,
+            "artifacts": self.artifacts, "accept": self.accept,
         });
         ensure!(
             serde_json::to_vec(&data)?.len() <= 1024 * 1024,

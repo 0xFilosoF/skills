@@ -1,7 +1,8 @@
 // Real CLI processes, reviewed patches and disposable projects. No model access.
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
 import { exec, temp } from '../pdf/fixture.mjs'
@@ -32,6 +33,26 @@ test('PDF launch recomputes consent and repairs exactly the owner that failed QA
   assert.deepEqual(draft.reply.value.email, ['A','C','E'])
   assert.deepEqual(json(project,'get','launch','campaign','--expect',snapshot).value.email, ['A','E'])
   assert.deepEqual(json(project,'run','launch','--',node,'-e','process.exit(1)').events,[])
+  const app = join(out,'candidate')
+  const receipt = read(join(out, 'receipt.json'))
+  const verify = record => JSON.parse(exec(root, cli, ['flow','verify','--root',app,'--expect',snapshot],
+    {input:JSON.stringify(record)}))
+  assert.deepEqual(verify(receipt), {verified:4,snapshot})
+  const name = 'announcement.txt'
+  const file = join(app,name)
+  const approved = readFileSync(file, 'utf8')
+  writeFileSync(file,approved+' ')
+  assert.throws(() => verify(receipt), /artifact changed/)
+  const edited = structuredClone(receipt)
+  edited.files[name] = 'sha256:'+createHash('sha256').update(approved+' ').digest('hex')
+  assert.throws(() => verify(edited), /acceptance snapshot changed/)
+  assert.throws(() => verify({...receipt, files:{'../outside':'untrusted'}}), /acceptance snapshot changed/)
+  if (process.platform !== 'win32') {
+    renameSync(file,file+'.bak')
+    writeFileSync(file+'.bak',approved)
+    symlinkSync(file+'.bak',file)
+    assert.throws(() => verify(receipt), /symlink refused/)
+  }
   const code = join(project,'src/export.mjs')
   writeFileSync(code,'changed after review')
   assert.throws(() => json(project,'check','launch','--expect',snapshot),/incomplete/)
@@ -87,6 +108,53 @@ test('adapter execution holds no state lock and a competing dispatcher is refuse
   assert.match(exec(root,'git',['check-ignore','.ryvz/flows/flow-demo/state.json']),/state.json/)
 }))
 
+test('a timeout terminates the adapter process group on Unix', { skip: process.platform === 'win32' }, () => temp(root => {
+  project(root)
+  const task = 'setTimeout(()=>require("node:fs").writeFileSync("orphan","bad"),1400)'
+  const script = [
+    'require("node:child_process").spawn(process.execPath, ["-e",'+JSON.stringify(task)+'],{stdio:"ignore"})',
+    'require("node:fs").writeFileSync("started","1")',
+    'setTimeout(()=>{},5000)',
+  ].join(';')
+  assert.throws(() => run(root,script,'--timeout','1'), /time or output/)
+  assert.ok(existsSync(join(root,'started')))
+  exec(root,node,['-e','setTimeout(()=>{},1000)'])
+  assert.ok(!existsSync(join(root,'orphan')))
+}))
+
+test('a free slot can update a dependency while a stale adapter still holds its packet', () => temp(root => {
+  exec(root,cli,['init','--minimal','--roles','engineering'])
+  writeFileSync(join(root,'plan.toml'),[
+    'version=1', 'goal="Reconcile a decision"', '[inputs]', 'quota=1',
+    '[tasks.author]', 'instruction="Draft it"', 'skills=["grill-me"]','needs=["quota"]',
+    '[tasks.review]', 'instruction="Review it"', 'bundles=["review"]','needs=["author"]',
+  ].join('\n'))
+  json(root,'start','demo','--plan','plan.toml')
+  const script = input + `
+    const fs = require('node:fs')
+    let value
+    if (p.task === 'author') {
+      value = p.inputs.quota.value
+      if (value === 2) fs.writeFileSync('ready','ok')
+    } else {
+      value = p.inputs.author.value
+      if (value === 1) {
+        require('node:child_process').execFileSync(process.env.RYVZ_BIN || 'ryvz',
+          ['flow','set','demo','quota','--revision','1'],{input:'2',timeout:3000})
+        const deadline = Date.now()+5000
+        while (!fs.existsSync('ready')) {
+          if (Date.now() > deadline) throw Error('writer was blocked')
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,20)
+        }
+      }
+    }
+    console.log(JSON.stringify({ value }))
+  `
+  const {events} = run(root,script,'--jobs','2')
+  assert.deepEqual(events.filter(e => e.outcome.status === 'stale').map(e => e.task),['review'])
+  assert.equal(json(root,'get','demo','review').value,2)
+}))
+
 test('openctx time alone preserves approval, revised evidence reopens work and drafts block it',
   { skip: !process.env.RYVZ_TEST_CONTEXT }, () => temp(root => {
     const out = join(root,'result')
@@ -103,3 +171,45 @@ test('openctx time alone preserves approval, revised evidence reopens work and d
     writeFileSync(source,approved.replace('type: Term','type: Term\nstatus: draft'))
     assert.throws(() => json(project,'check','launch'),/openctx/)
   }))
+
+test('the starter checks an explicit verdict and exports only pinned files into a new directory', () => temp(root => {
+  exec(root,cli,['init','--minimal','--roles','product,marketing,engineering'])
+  const plan = exec(root,cli,['flow','example'])
+  const folder = join(import.meta.dirname,'../../examples/flow')
+  assert.equal(plan,readFileSync(join(folder,'faq.toml'),'utf8'))
+  writeFileSync(join(root,'plan.toml'), plan)
+  json(root,'start','tickets','--plan','plan.toml')
+  const respond = (task, value) => {
+    const {receipt} = json(root,'read','tickets',task)
+    return exec(root,cli,['flow','submit','tickets',task,'--receipt',receipt],{input:JSON.stringify({value})})
+  }
+  assert.throws(() => respond('faq', {text: 30}),/expected text field/)
+  respond('faq',{text:'Old FAQ'})
+  respond('policy',{text:'Minimum notice for a full refund in days = 14\n'})
+  for (const bad of [false,{approved:false},{approved:'true'},{message:'done'}]) {
+    assert.throws(() => respond('review',bad),/acceptance condition/)
+    assert.throws(() => json(root,'check','tickets'),/incomplete/)
+  }
+  const dispatch = () => json(root,'run','tickets','--jobs','2','--',node,join(folder,'faq.mjs'))
+  const {events,snapshot} = dispatch()
+  assert.deepEqual(events.map(e => e.task),['review','faq','review'])
+  assert.deepEqual(events[0].outcome.owners,['faq'])
+  const check = (...args) => json(root,'check','tickets',...args)
+  assert.throws(() => check('--export','output'))
+  assert.throws(() => check('--expect','incorrect','--export','output'))
+  assert.ok(!existsSync(join(root,'output')))
+  const receipt = check('--expect',snapshot,'--export','output')
+  assert.deepEqual(Object.keys(receipt.files),['box-office.txt','help/refunds.md'])
+  assert.throws(() => check('--expect',snapshot,'--export','output'),/new directory/)
+  const output = join(root,'output')
+  const verify = () => exec(output,cli,['flow','verify','--expect',snapshot],{input:JSON.stringify(receipt)})
+  assert.equal(JSON.parse(verify()).verified,2)
+  assert.match(readFileSync(join(output,'help/refunds.md'),'utf8'), /14 days/)
+  exec(root,cli,['flow','set','tickets','venue','--revision','1'],{input:'"River Theatre"'})
+  assert.deepEqual(json(root,'status','tickets').ready,['faq'])
+  assert.throws(() => check('--expect',snapshot),/incomplete/)
+  assert.ok(!dispatch().events.some(e => e.task === 'policy'))
+  assert.throws(() => check('--expect',snapshot),/snapshot changed/)
+  // The old package is still byte-exact. Only the controlling project knows it was superseded.
+  assert.equal(JSON.parse(verify()).verified,2)
+}))

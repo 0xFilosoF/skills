@@ -83,7 +83,9 @@ impl Store {
     }
 
     pub fn start(&self, plan: Plan) -> Result<super::Status> {
-        plan.order()?;
+        // Check the whole plan before creating any local state.
+        let mut state = State::new(plan);
+        let initial = state.view()?.status;
         directory(Path::new(".ryvz"))?;
         let root = Path::new(".ryvz/flows");
         directory(root)?;
@@ -112,11 +114,10 @@ impl Store {
         let file = tempfile::Builder::new()
             .rand_bytes(20)
             .tempfile_in(&self.dir)?;
-        let nonce = hash::hash_bytes(file.path().as_os_str().as_encoded_bytes());
-        let state = State::new(plan, self.binding()?, nonce);
-        let view = state.view()?;
+        state.binding = self.binding()?;
+        state.nonce = hash::hash_bytes(file.path().as_os_str().as_encoded_bytes());
         self.save(file, &state)?;
-        Ok(view.status)
+        Ok(initial)
     }
 
     // One dispatcher at a time. Readers, external input writers and manual submissions
@@ -165,6 +166,14 @@ impl Store {
     fn save(&self, mut file: NamedTempFile, state: &State) -> Result<()> {
         let data = serde_json::to_vec(state)?;
         ensure!(data.len() as u64 <= LIMIT, "flow state exceeds 32 MiB");
+        // Wrapping a valid standalone value in a plan or result can exceed
+        // the decoder's depth limit. The previous revision must stay readable.
+        let restored: State = serde_json::from_slice(&data)
+            .context("cannot restore flow state. Reduce JSON nesting")?;
+        ensure!(
+            serde_json::to_vec(&restored)? == data,
+            "unstable JSON value"
+        );
         file.write_all(&data)?;
         file.as_file().sync_all()?;
         file.persist(self.dir.join("state.json"))

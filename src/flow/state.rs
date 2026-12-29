@@ -1,8 +1,11 @@
 //! Content-based invalidation and optimistic commits. No model or process runs here.
 
 use {
-    super::{Map, Plan, plan::Material},
-    crate::{config::Names, hash, lock, workspace::Workspace},
+    super::{
+        Map, Plan, Receipt,
+        plan::{Material, Sources},
+    },
+    crate::{config::Names, hash, lock, sync, workspace::Workspace},
     anyhow::{Context, Result, ensure},
     serde::{Deserialize, Serialize},
     serde_json::{Value, json},
@@ -12,7 +15,7 @@ use {
 #[serde(deny_unknown_fields)]
 pub(super) struct State {
     pub binding: String,
-    nonce: String,
+    pub nonce: String,
     clock: u64,
     plan: Plan,
     versions: Map<u64>,
@@ -64,6 +67,7 @@ pub(super) struct Status {
 
 pub(super) struct View {
     pub status: Status,
+    pub receipt: Option<Receipt>,
     ready: Map<Material>,
 }
 
@@ -78,10 +82,10 @@ fn digest(value: &impl Serialize) -> Result<String> {
 }
 
 impl State {
-    pub fn new(plan: Plan, binding: String, nonce: String) -> Self {
+    pub fn new(plan: Plan) -> Self {
         Self {
-            binding,
-            nonce,
+            binding: String::new(),
+            nonce: String::new(),
             clock: 1,
             versions: plan.inputs.keys().map(|k| (k.clone(), 1)).collect(),
             plan,
@@ -102,6 +106,7 @@ impl State {
     /// Build the same view for discovery, submission, dispatch and acceptance.
     /// A result can only be current after its entire dependency chain is current.
     pub fn view(&self) -> Result<View> {
+        sync::check_idle()?;
         let workspace = Workspace::load(false)?;
         workspace.lock()?;
         ensure!(
@@ -113,10 +118,11 @@ impl State {
             ..Status::default()
         };
         let mut ready = Map::new();
+        let mut sources = Sources::default();
         for key in self.plan.order()? {
             let task = &self.plan.tasks[key];
             let mut material = task
-                .prepare(&workspace, &self.plan.goal)
+                .prepare(&workspace, &self.plan.goal, &mut sources)
                 .with_context(|| format!("checking task {key}"))?;
             let mut missing = Names::new();
             for id in &task.needs {
@@ -151,15 +157,33 @@ impl State {
                 status.waiting.insert(key.to_owned(), missing);
             }
         }
+        let mut receipt = None;
         if status.done.len() == self.plan.tasks.len() {
-            status.snapshot = Some(digest(&(
-                &self.nonce,
-                &self.plan,
-                &self.versions,
-                &self.results,
-            ))?);
+            let context = digest(&(&self.nonce, &self.plan, &self.versions, &self.results))?;
+            let files = self
+                .files()?
+                .into_iter()
+                .map(|(path, content)| (path.to_owned(), hash::hash_bytes(content.as_bytes())))
+                .collect();
+            let accepted = Receipt::new(context, files)?;
+            status.snapshot = Some(accepted.snapshot.clone());
+            receipt = Some(accepted);
         }
-        Ok(View { status, ready })
+        sources.confirm(&workspace)?;
+        Ok(View {
+            status,
+            ready,
+            receipt,
+        })
+    }
+
+    pub fn files(&self) -> Result<Vec<(&str, &str)>> {
+        let mut files = Vec::new();
+        for (id, task) in &self.plan.tasks {
+            let output = self.results.get(id).context("incomplete flow")?;
+            files.extend(task.checked_files(&output.value)?);
+        }
+        Ok(files)
     }
 
     pub fn get(&self, view: &View, key: &str, draft: bool) -> Result<Value> {
@@ -200,14 +224,12 @@ impl State {
         packet["receipt"] = json!(receipt);
         packet["basis"] = json!(material.basis);
         packet["inputs"] = json!(inputs);
-        if let Some(feedback) = self.feedback.get(key) {
+        if let Some(feedback) = self.feedback.get(key)
+            && let Some(previous) = self.results.get(key)
+            && previous.basis == material.basis
+        {
             packet["feedback"] = json!(feedback);
-            packet["previous"] = json!(
-                self.results
-                    .get(key)
-                    .context("missing returned work")?
-                    .value
-            );
+            packet["previous"] = previous.value.clone();
         }
         Ok(Ticket {
             task: key.into(),
@@ -257,6 +279,7 @@ impl State {
         }
         match reply {
             Reply::Value(value) => {
+                task.checked_files(&value)?;
                 let revision = self.tick()?;
                 let basis = current.context("missing material")?.basis.clone();
                 self.results.insert(
