@@ -1,0 +1,11 @@
+schema = 1
+
+[[bundles]]
+alias = "local"
+root = "docs/product"
+
+[[policies]]
+id = "team-exports"
+paths = ["src/export.mjs"]
+require = ["local:exports"]
+min_trust = "human-reviewed"

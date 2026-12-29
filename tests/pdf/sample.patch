@@ -1,0 +1,368 @@
+diff --git a/announcement.txt b/announcement.txt
+new file mode 100644
+index 0000000..186f33b
+--- /dev/null
++++ b/announcement.txt
+@@ -0,0 +1 @@
++В каждом пространстве Team, созданном с 1 февраля 2027 года включительно (UTC), все участники делят 50 успешных PDF-экспортов за календарный месяц UTC. Остаток не переносится. Ранее созданные пространства сохраняют прежние условия.
+diff --git a/docs/help.md b/docs/help.md
+new file mode 100644
+index 0000000..433f037
+--- /dev/null
++++ b/docs/help.md
+@@ -0,0 +1,25 @@
++# PDF export limits for Team workspaces
++
++If your Team workspace was created on or after February 1, 2027, at 00:00 UTC, all members share a limit of 50 successful PDF exports per calendar month in UTC.
++
++Workspaces created earlier keep their existing terms, even when new members join. Other plans remain unchanged.
++
++## How exports count
++
++Each successful PDF export counts once toward your workspace’s limit. The request time determines which UTC calendar month the export counts toward.
++
++Failed exports do not count. You can retry a failed request.
++
++## What happens when you retry
++
++If you repeat a successful request with the same request ID, you receive the original result without using another export. This also applies after you reach the limit or in a later month.
++
++If you repeat a request while it is still processing, both requests share the same result.
++
++## When you reach the limit
++
++After 50 successful exports, your workspace cannot start a new PDF export until the next UTC calendar month. Simultaneous requests cannot exceed the limit.
++
++## When the allowance resets
++
++Your workspace receives a fresh allowance of 50 exports at 00:00 UTC on the first day of each month. Unused exports do not carry over.
+diff --git a/src/export.mjs b/src/export.mjs
+index 95a1933..736ae53 100644
+--- a/src/export.mjs
++++ b/src/export.mjs
+@@ -1,4 +1,46 @@
+-// The renderer is injected so callers can observe successes, failures and concurrency.
++const TEAM_CUTOFF = Date.parse('2027-02-01T00:00:00Z')
++const MONTHLY_LIMIT = 50
++
+ export function createExporter(render) {
+-  return async request => render(request)
++  const workspaces = new Map()
++
++  return async request => {
++    const { plan, createdAt, workspaceId, requestId, at } = request
++    if (plan !== 'Team' || Date.parse(createdAt) < TEAM_CUTOFF) {
++      return render(request)
++    }
++
++    let workspace = workspaces.get(workspaceId)
++    if (!workspace) {
++      workspace = { requests: new Map(), months: new Map() }
++      workspaces.set(workspaceId, workspace)
++    }
++
++    const { requests, months } = workspace
++    if (requests.has(requestId)) {
++      return requests.get(requestId)
++    }
++
++    const month = new Date(at).toISOString().slice(0, 7)
++    const used = months.get(month) ?? 0
++    if (used >= MONTHLY_LIMIT) {
++      const error = new Error('Monthly PDF export limit reached')
++      error.code = 'PDF_LIMIT'
++      throw error
++    }
++
++    // Reserve before rendering so concurrent requests cannot exceed the limit.
++    months.set(month, used + 1)
++    const pending = Promise.resolve()
++      .then(() => render(request))
++      .catch(error => {
++        requests.delete(requestId)
++        months.set(month, months.get(month) - 1)
++        throw error
++      })
++
++    // Keep successful promises across months and share pending work on retries.
++    requests.set(requestId, pending)
++    return pending
++  }
+ }
+diff --git a/test/quota.test.mjs b/test/quota.test.mjs
+new file mode 100644
+index 0000000..690f17c
+--- /dev/null
++++ b/test/quota.test.mjs
+@@ -0,0 +1,271 @@
++import assert from 'node:assert/strict'
++import test from 'node:test'
++import { createExporter } from '../src/export.mjs'
++
++const base = {
++  plan: 'Team',
++  workspaceId: 'workspace',
++  userId: 'member',
++  requestId: 'request',
++  createdAt: '2027-02-01T00:00:00Z',
++  at: '2027-03-15T12:00:00Z',
++}
++
++function request(requestId, overrides = {}) {
++  return { ...base, requestId, ...overrides }
++}
++
++async function fill(exportPdf, count, overrides = {}) {
++  for (let i = 0; i < count; i++) {
++    await exportPdf(request(`fill-${i}`, overrides))
++  }
++}
++
++async function expectLimit(promise) {
++  await assert.rejects(promise, error => {
++    assert.ok(error instanceof Error)
++    assert.equal(error.code, 'PDF_LIMIT')
++    return true
++  })
++}
++
++test('Team shares 50 successful exports across members and refuses the 51st before rendering', async () => {
++  const rendered = []
++  const exportPdf = createExporter(async input => {
++    rendered.push(input)
++    return { file: input.requestId }
++  })
++  await fill(exportPdf, 49, { userId: 'alice' })
++  const last = request('last', { userId: 'bob' })
++  assert.deepEqual(await exportPdf(last), { file: 'last' })
++  assert.equal(rendered[49], last)
++  await expectLimit(exportPdf(request('extra', { userId: 'carol' })))
++  assert.equal(rendered.length, 50)
++})
++
++for (const createdAt of [
++  '2027-02-01T00:00:00Z',
++  '2027-02-01T03:00:00+03:00',
++  '2027-01-31T19:00:00-05:00',
++  '2027-02-01T00:00:00.001Z',
++]) {
++  test(`Team creation at or after the UTC cutoff is covered: ${createdAt}`, async () => {
++    const exportPdf = createExporter(async input => input.requestId)
++    await fill(exportPdf, 50, { createdAt })
++    await expectLimit(exportPdf(request('extra', { createdAt })))
++  })
++}
++
++for (const overrides of [
++  { plan: 'Free' },
++  { plan: 'Enterprise' },
++  { plan: 'Pro' },
++  { createdAt: '2027-01-31T23:59:59.999Z' },
++  { createdAt: '2027-02-01T02:59:59.999+03:00' },
++]) {
++  test(`unaffected workspaces retain unrestricted rendering: ${JSON.stringify(overrides)}`, async () => {
++    let calls = 0
++    const exportPdf = createExporter(async () => ++calls)
++    await fill(exportPdf, 51, overrides)
++    const retry = request('fill-0', { ...overrides, userId: 'new-member' })
++    assert.equal(await exportPdf(retry), 52)
++    assert.equal(await exportPdf(retry), 53)
++  })
++}
++
++test('UTC month boundaries use the request instant, including offsets and out-of-order requests', async () => {
++  let calls = 0
++  const exportPdf = createExporter(async () => ++calls)
++  await fill(exportPdf, 49, { at: '2027-03-01T00:00:00Z' })
++  assert.equal(await exportPdf(request('march-last', {
++    at: '2027-04-01T02:59:59.999+03:00',
++  })), 50)
++  await expectLimit(exportPdf(request('march-over', {
++    at: '2027-03-31T23:59:59.999Z',
++  })))
++  assert.equal(await exportPdf(request('april-first', {
++    at: '2027-03-31T19:00:00-05:00',
++  })), 51)
++  await expectLimit(exportPdf(request('late-march', {
++    at: '2027-04-01T00:30:00+01:00',
++  })))
++  await fill(exportPdf, 49, { at: '2027-04-01T00:00:00Z', workspaceId: 'other' })
++  for (let i = 0; i < 49; i++) {
++    await exportPdf(request(`april-${i}`, { at: '2027-04-01T00:00:00Z' }))
++  }
++  await expectLimit(exportPdf(request('april-over', { at: '2027-04-30T23:59:59Z' })))
++})
++
++test('unused exports do not carry over and the same month in a new year has a fresh allowance', async () => {
++  const exportPdf = createExporter(async input => input.requestId)
++  await exportPdf(request('february', { at: '2027-02-28T23:59:59Z' }))
++  await fill(exportPdf, 50)
++  await expectLimit(exportPdf(request('march-over')))
++  assert.equal(await exportPdf(request('next-year', {
++    at: '2028-03-01T00:00:00Z',
++  })), 'next-year')
++})
++
++test('workspaces have independent quotas and request IDs, and instances own their state', async () => {
++  let calls = 0
++  const render = async () => ++calls
++  const exportPdf = createExporter(render)
++  await fill(exportPdf, 50)
++  await expectLimit(exportPdf(request('extra')))
++  assert.equal(await exportPdf(request('fill-0', { workspaceId: 'second' })), 51)
++  assert.equal(await exportPdf(request('extra', { workspaceId: 'second' })), 52)
++  const independent = createExporter(render)
++  assert.equal(await independent(request('fill-0')), 53)
++  assert.equal(await independent(request('extra')), 54)
++})
++
++test('opaque workspace and request IDs cannot collide through delimiters or object properties', async () => {
++  const pairs = [
++    ['a:b', 'c'], ['a', 'b:c'],
++    ['a|b', 'c'], ['a', 'b|c'],
++    ['a/b', 'c'], ['a', 'b/c'],
++    ['a\u0000b', 'c'], ['a', 'b\u0000c'],
++    ['__proto__', 'constructor'], ['constructor', '__proto__'],
++    ['', ''], ['', 'toString'], ['toString', ''],
++    ['ab', 'c'], ['a', 'bc'],
++  ]
++  let calls = 0
++  const exportPdf = createExporter(async () => ({ number: ++calls }))
++  const results = []
++  for (const [workspaceId, requestId] of pairs) {
++    results.push(await exportPdf(request(requestId, { workspaceId })))
++  }
++  assert.equal(calls, pairs.length)
++  for (const [i, [workspaceId, requestId]] of pairs.entries()) {
++    assert.equal(await exportPdf(request(requestId, { workspaceId })), results[i])
++  }
++  assert.equal(calls, pairs.length)
++})
++
++test('successful retries replay the original result at the limit and across months without charging', async () => {
++  let calls = 0
++  const exportPdf = createExporter(async () => ({ number: ++calls }))
++  const original = await exportPdf(request('original'))
++  await fill(exportPdf, 49)
++  await expectLimit(exportPdf(request('extra')))
++  assert.equal(await exportPdf(request('original', { userId: 'another' })), original)
++  const april = { at: '2027-04-01T00:00:00Z' }
++  assert.equal(await exportPdf(request('original', april)), original)
++  assert.equal(calls, 50)
++  for (let i = 0; i < 50; i++) {
++    await exportPdf(request(`new-${i}`, april))
++  }
++  await expectLimit(exportPdf(request('april-extra', april)))
++  assert.equal(await exportPdf(request('original', april)), original)
++  assert.equal(calls, 100)
++})
++
++test('concurrent unique requests reserve at most 50 slots', async () => {
++  const gate = Promise.withResolvers()
++  let calls = 0
++  const exportPdf = createExporter(async input => {
++    calls++
++    await gate.promise
++    return input.requestId
++  })
++  const batch = Array.from({ length: 75 }, (_, i) =>
++    exportPdf(request(`parallel-${i}`, { userId: `member-${i}` })))
++  const settled = Promise.allSettled(batch)
++  await Promise.resolve()
++  assert.equal(calls, 50)
++  gate.resolve()
++  const results = await settled
++  assert.equal(results.filter(result => result.status === 'fulfilled').length, 50)
++  const refused = results.filter(result => result.status === 'rejected')
++  assert.equal(refused.length, 25)
++  for (const result of refused) {
++    assert.ok(result.reason instanceof Error)
++    assert.equal(result.reason.code, 'PDF_LIMIT')
++  }
++  await expectLimit(exportPdf(request('after-batch')))
++  assert.equal(calls, 50)
++})
++
++test('pending retries share the final slot even across a UTC month boundary', async () => {
++  const gate = Promise.withResolvers()
++  let calls = 0
++  const exportPdf = createExporter(async input => {
++    calls++
++    if (input.requestId === 'pending') return gate.promise
++    return input.requestId
++  })
++  await fill(exportPdf, 49)
++  const first = exportPdf(request('pending'))
++  const retry = exportPdf(request('pending', { userId: 'other' }))
++  const nextMonth = exportPdf(request('pending', { at: '2027-04-01T00:00:00Z' }))
++  const shared = Promise.all([first, retry, nextMonth])
++  await expectLimit(exportPdf(request('blocked')))
++  assert.equal(calls, 50)
++  const file = { url: 'shared.pdf' }
++  gate.resolve(file)
++  for (const result of await shared) assert.equal(result, file)
++  assert.equal(await exportPdf(request('pending')), file)
++  assert.equal(calls, 50)
++})
++
++test('failed pending retries propagate the same error and release the original monthly reservation', async () => {
++  const gate = Promise.withResolvers()
++  const failure = new Error('renderer unavailable')
++  let attempts = 0
++  const exportPdf = createExporter(async input => {
++    if (input.requestId === 'retryable' && ++attempts === 1) return gate.promise
++    return input.requestId
++  })
++  await fill(exportPdf, 49)
++  const first = exportPdf(request('retryable'))
++  const duplicate = exportPdf(request('retryable', { at: '2027-04-01T00:00:00Z' }))
++  const failures = Promise.all([
++    assert.rejects(first, error => error === failure),
++    assert.rejects(duplicate, error => error === failure),
++  ])
++  await expectLimit(exportPdf(request('blocked')))
++  gate.reject(failure)
++  await failures
++  assert.equal(attempts, 1)
++  assert.equal(await exportPdf(request('retryable')), 'retryable')
++  assert.equal(attempts, 2)
++  await expectLimit(exportPdf(request('still-full')))
++})
++
++test('synchronous renderer failures release quota and allow retry with a new request time', async () => {
++  const failure = new Error('synchronous failure')
++  let fail = true
++  const exportPdf = createExporter(input => {
++    if (input.requestId === 'failed' && fail) {
++      fail = false
++      throw failure
++    }
++    return input.requestId
++  })
++  await fill(exportPdf, 49)
++  await assert.rejects(exportPdf(request('failed')), error => error === failure)
++  assert.equal(await exportPdf(request('replacement')), 'replacement')
++  await expectLimit(exportPdf(request('failed')))
++  assert.equal(await exportPdf(request('failed', { at: '2027-04-01T00:00:00Z' })), 'failed')
++})
++
++test('overlapping failures release only their own reservations', async () => {
++  const gates = new Map([
++    ['one', Promise.withResolvers()],
++    ['two', Promise.withResolvers()],
++  ])
++  const exportPdf = createExporter(input => gates.get(input.requestId)?.promise ?? input.requestId)
++  await fill(exportPdf, 47)
++  const first = exportPdf(request('one'))
++  const second = exportPdf(request('two'))
++  const settled = Promise.allSettled([first, second])
++  await exportPdf(request('success'))
++  await expectLimit(exportPdf(request('blocked')))
++  gates.get('one').reject(new Error('one failed'))
++  gates.get('two').reject(new Error('two failed'))
++  const results = await settled
++  assert.ok(results.every(result => result.status === 'rejected'))
++  await exportPdf(request('replacement-one'))
++  await exportPdf(request('replacement-two'))
++  await expectLimit(exportPdf(request('extra')))
++})
