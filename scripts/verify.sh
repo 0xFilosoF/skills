@@ -20,7 +20,7 @@ python3 tests/installer.py
 python3 tests/publisher.py
 node tests/pi.mjs
 node tests/opencode.mjs
-node --test tests/pdf/*.test.mjs tests/team/*.test.mjs
+node --test tests/pdf/*.test.mjs tests/team/*.test.mjs tests/flow/*.test.mjs
 if [[ "${RYVZ_TEST_NPX:-0}" == 1 ]]; then
     python3 tests/npx.py
 fi

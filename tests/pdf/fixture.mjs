@@ -121,10 +121,11 @@ function check(dir, args, live) {
   }
 }
 
-export function example() {
+export function example(repaired = false) {
   return temp(root => {
     const p = project(root, 'A')
     exec(p.cwd, 'git', ['apply', '--index', join(import.meta.dirname, 'sample.patch')])
+    if (repaired) exec(p.cwd, 'git', ['apply', '--index', join(import.meta.dirname, 'date-repair.patch')])
     const [source, tests, help, announcement] = [...files.code, ...files.copy]
       .map(path => readFileSync(join(p.cwd, path), 'utf8'))
     return { code: { source, tests }, copy: { help, announcement }, digest: p.digest() }
