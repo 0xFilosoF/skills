@@ -247,3 +247,41 @@ test('v1 accepts the recorded 30/14 mismatch when a manual reviewer supplies the
   assert.equal(JSON.parse(result).verified, 2)
   assert.match(readFileSync(join(root, 'ready/help/refunds.md'), 'utf8'), /30 days/)
 }))
+
+for (const context of [false, true]) {
+  test('Q10 v2 PDF checks every named case on the recorded application' + (context ? ' with OpenCtx' : ''),
+    { skip: context && !process.env.RYVZ_TEST_CONTEXT }, () => temp(root => {
+      const out = join(root, 'checked')
+      const args = [join(import.meta.dirname, 'launch.mjs'), '--offline', out, '--checked']
+      if (context) args.push('--context')
+      exec('.', node, args, { timeout: 90000 })
+      const project = join(out, 'project')
+      const { snapshot, events, recipients, qa } = read(join(out, 'result.json'))
+      assert.deepEqual(recipients, ['A', 'E'])
+      assert.deepEqual(events.filter(e => e.task === 'qa').map(e => e.outcome.status), ['returned', 'published'])
+      assert.deepEqual(events.find(e => e.task === 'qa').outcome.owners, ['code'])
+      assert.equal(Object.keys(qa.cases).length, 16)
+      assert.ok(Object.values(qa.cases).every(status => status === 'pass'))
+      const report = json(project, 'report', 'launch')
+      assert.equal(report.snapshot, snapshot)
+      assert.equal(report.checks.qa.cases['iso-old'], 'code')
+      assert.equal(report.checks.qa.cases.announcement, 'copy')
+      assert.deepEqual(report.checks.qa.evidence.artifacts, read(join(out, 'receipt.json')).files)
+      const check = () => json(project,'check','launch','--require-plan','pdf.toml','--expect',snapshot)
+      assert.equal(check().snapshot, snapshot)
+      if (context) {
+        const source = join(project, 'docs/product/exports.md')
+        const approved = readFileSync(source, 'utf8')
+        writeFileSync(source, approved.replace('type: Term', 'type: Term\nstatus: draft'))
+        assert.throws(check, /openctx/)
+        writeFileSync(source, approved)
+        const config = join(project, '.openctx/config.toml')
+        writeFileSync(config, readFileSync(config,'utf8').replace('team-exports', 'different-policy'))
+        assert.throws(check, /openctx/)
+      } else {
+        writeFileSync(join(project, 'qa/pdf.mjs'), 'console.log(JSON.stringify({ value:{ independentChecks:13 } }))')
+        assert.throws(() => json(project, 'run', 'launch', '--checks-only', '--checker', node, '--checker-arg', 'qa/pdf.mjs'), /JSON/)
+        assert.throws(check, /incomplete/)
+      }
+    }))
+}

@@ -8,8 +8,11 @@ import { isDeepStrictEqual } from 'node:util'
 import { example, files, fixture, temp, verify } from '../pdf/fixture.mjs'
 import { ask } from './model.mjs'
 
-const [mode, dir] = process.argv.slice(2)
+const [mode, dir, variant] = process.argv.slice(2)
 assert.ok(['--offline','--live'].includes(mode) && dir)
+const checked = variant === '--checked'
+assert.ok(!checked || mode === '--offline')
+const recordedFile = name => readFileSync(join(dir,'recorded',name),'utf8')
 const live = mode === '--live'
 const packet = JSON.parse(readFileSync(0, 'utf8'))
 const { task, inputs, feedback, skills, role, bundles } = packet
@@ -47,9 +50,10 @@ function recorded() {
       if (feedback) {
         assert.match(feedback.message, /ISO old/)
         assert.ok(packet.previous.source)
+        if (checked) return { source: recordedFile(files.code[0]), tests: recordedFile(files.code[1]) }
       }
       return example(!!feedback).code
-    case 'copy': return example().copy
+    case 'copy': return checked ? { help: recordedFile(files.copy[0]), announcement: recordedFile(files.copy[1]) } : example().copy
     case 'accounts': return { record: consent, affected: ['A','B','C','E'],
       email: ['A','C','E'].filter(k => !values.consent.hold.includes(k)) }
     case 'campaign': return { email: values.accounts.email }
@@ -60,7 +64,8 @@ function recorded() {
 }
 
 function review(result) {
-  assert.equal(values.qa.digest, digest())
+  if (checked) assert.ok(Object.values(values.qa.cases).every(status => status === 'pass'))
+  else assert.equal(values.qa.digest, digest())
   const fixes = Object.fromEntries(Object.entries(result.blockers).filter(([, text]) => text.trim()))
   if (values.accounts.record !== values.consent.record ||
       !isDeepStrictEqual(values.accounts.affected, ['A','B','C','E']) || !isDeepStrictEqual(values.accounts.email, ['A','E'])) {
@@ -82,7 +87,7 @@ function review(result) {
     assert.ok(Object.values(findings).every(text => text.trim()), 'Incomplete review')
   }
   return Object.keys(fixes).length ? { return: fixes }
-    : { value: { decision: 'GO', digest: digest(), evidence: result.evidence, quotes: result.quotes } }
+    : { value: { decision: 'GO', digest: values.qa.digest, evidence: result.evidence, quotes: result.quotes } }
 }
 
 function answer() {
