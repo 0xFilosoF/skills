@@ -185,8 +185,7 @@ impl Store {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use std::io::Seek;
+    use {super::*, std::io::Seek};
 
     #[test]
     fn failed_replacement_preserves_the_original_state() -> Result<()> {

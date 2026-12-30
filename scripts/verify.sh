@@ -8,6 +8,9 @@ export PYTHONDONTWRITEBYTECODE=1
 python3 tests/check_manifest.py
 python3 tests/release.py
 cargo fmt --all -- --check
+if [[ "${RYVZ_TEST_NIGHTLY_FMT:-0}" == 1 ]]; then
+    cargo +nightly fmt --all -- --check
+fi
 cargo clippy --locked --all-targets --all-features -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --document-private-items
 cargo test --locked

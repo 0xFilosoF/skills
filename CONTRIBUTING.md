@@ -30,6 +30,10 @@ documentation, unit tests, project flows, terminal prompts, installer and agent
 adapters. Terminal and installer tests run on Unix. CI tests Rust on Linux,
 macOS and Windows.
 
+For a candidate, also check the nightly rustfmt settings with
+`cargo +nightly fmt --all -- --check` or `RYVZ_TEST_NIGHTLY_FMT=1 scripts/verify.sh`.
+Keep the pinned and stable checks passing after applying `cargo +nightly fmt`.
+
 The [PDF delivery tests](tests/pdf/README.md) replay a reviewed sample
 offline. The [parallel team trial](tests/team/README.md) replays four
 synthetic journals. The [combined delivery trial](tests/flow/README.md)
