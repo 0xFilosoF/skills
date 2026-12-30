@@ -21,6 +21,9 @@ pub(super) fn git(dir: &Path) -> Command {
         .env("PATH", "/usr/bin")
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_LITERAL_PATHSPECS", "1")
+        .env("GIT_NO_REPLACE_OBJECTS", "1")
+        .env("GIT_OPTIONAL_LOCKS", "0")
         .env("GIT_TERMINAL_PROMPT", "0")
         .current_dir(dir)
         .args([
@@ -394,9 +397,11 @@ impl Project {
             base(config)? == self.base,
             "base changed while checking candidate"
         );
+        // Keep the object reachable for local inspection. Only the current
+        // supervisor outbox entry marks a commit ready for human review.
         output(git(&self.root).args([
             "update-ref",
-            &format!("refs/ryvz/review/{}", &snapshot[7..]),
+            &format!("refs/ryvz/candidates/{head}"),
             &head,
         ]))?;
         Ok(head)

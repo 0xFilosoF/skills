@@ -30,6 +30,13 @@ pub(super) fn resolve(
         .routes
         .get(&selection.route)
         .context("unknown host route")?;
+    ensure!(
+        route
+            .approval_tasks
+            .iter()
+            .all(|task| plan.tasks.contains_key(task) || plan.checks.contains_key(task)),
+        "unknown approval task"
+    );
     let raw = plan_file(&route.plan)?;
     if let Some(expected) = digest {
         ensure!(

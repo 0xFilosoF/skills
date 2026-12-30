@@ -203,8 +203,9 @@ impl Host {
                     .as_deref()
                     .is_none_or(|v| v == "deny")
                 && !security.allow_provider_bypass.unwrap_or(false)
-                && !security.inherit_environment.unwrap_or(false),
-            "unsupported security profile. Isolation is required and native bypass is disabled"
+                && !security.inherit_environment.unwrap_or(false)
+                && security.registered_operations.is_empty(),
+            "unsupported security profile. Isolation is required. Native bypass and broker tools are disabled"
         );
         ensure!(
             host.drivers.keys().all(|id| valid(id) && id != "team"),
@@ -241,6 +242,11 @@ impl Host {
                 valid(id)
                     && route.human_merge != Some(false)
                     && pattern::valid(&route.plan, false)
+                    && route
+                        .input
+                        .as_deref()
+                        .is_none_or(|v| valid(v) && v != "review-feedback")
+                    && (route.checker.is_some() || route.checker_args.is_empty())
                     && route.paths.iter().all(|p| pattern::valid(p, true)),
                 "invalid route or missing human review"
             );

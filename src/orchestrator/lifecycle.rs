@@ -60,6 +60,7 @@ impl Db {
     }
 
     pub async fn reject(&mut self, key: &str, id: &str, actor: Option<u32>) -> Result<()> {
+        let mut tx = self.0.begin_with("BEGIN IMMEDIATE").await?;
         let state = if actor.is_some() {
             "rejected"
         } else {
@@ -73,13 +74,14 @@ impl Db {
         .bind(actor)
         .bind(id)
         .bind(key)
-        .execute(&mut self.0)
+        .execute(&mut *tx)
         .await?;
         ensure!(row.rows_affected() == 1, "stale request");
         sqlx::query("UPDATE issue SET paused=1 WHERE identity=?")
             .bind(key)
-            .execute(&mut self.0)
+            .execute(&mut *tx)
             .await?;
+        tx.commit().await?;
         self.event(key, state, None, actor, Some("approval_required"))
             .await
     }

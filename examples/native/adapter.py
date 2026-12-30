@@ -50,7 +50,12 @@ def answer():
             return {"return": {"code": "The old A tick passed. Check the generation too."}}
         return {"value": {"passed": True, "cases": 3, "digest": digest()}}
     if task == "review":
-        return {"value": {"ready": inputs["qa"]["digest"] == digest()}}
+        qa = inputs["qa"]
+        if "artifacts" in qa:
+            match = qa["artifacts"][str(baseline)] == "sha256:" + digest()
+        else:
+            match = qa["digest"] == digest()
+        return {"value": {"ready": match}}
     raise ValueError("Unknown task")
 
 

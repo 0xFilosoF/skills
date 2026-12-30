@@ -21,6 +21,14 @@ impl Event {
                     .is_some_and(|s| s.parse::<u8>().is_ok_and(|v| v > 0)),
             "invalid invocation or policy"
         );
+        ensure!(
+            if self.outcome == "returned" {
+                self.defect.as_deref().is_some_and(lock::checksum)
+            } else {
+                self.defect.is_none()
+            },
+            "invalid outcome fingerprint"
+        );
         match node["kind"].as_str() {
             Some("task") => ensure!(
                 graph["drivers"][&self.task] == self.profile
@@ -81,11 +89,33 @@ impl Db {
         approval: Option<(&str, u32)>,
     ) -> Result<Option<&'static str>> {
         let mut tx = self.0.begin_with("BEGIN IMMEDIATE").await?;
-        let owner = sqlx::query("SELECT e.id,i.route,i.launches,i.launch_limit FROM execution e JOIN issue i ON i.identity=e.identity
+        let owner = sqlx::query("SELECT e.id,i.route,i.launches,i.launch_limit,i.contract,i.repeats FROM execution e JOIN issue i ON i.identity=e.identity
             WHERE e.identity=? AND e.generation=? AND i.generation=e.generation AND e.state='running'
             AND i.paused=0 AND i.canceled=0 AND EXISTS (SELECT 1 FROM reservation WHERE execution_id=e.id)")
             .bind(key).bind(event.generation).fetch_optional(&mut *tx).await?.context("generation no longer owns this issue")?;
         let id: i64 = owner.get("id");
+        ensure!(
+            owner.get::<&str, _>("contract") == config.digest,
+            "host contract changed"
+        );
+        let route = config
+            .host
+            .routes
+            .get(owner.get::<&str, _>("route"))
+            .context("unknown route")?;
+        let scopes = sqlx::query_scalar::<_, String>(
+            "SELECT scope FROM reservation WHERE execution_id=? AND repository=?",
+        )
+        .bind(id)
+        .bind(&config.repository)
+        .fetch_all(&mut *tx)
+        .await?;
+        ensure!(
+            super::db::scopes(route)
+                .iter()
+                .eq(scopes.iter().collect::<std::collections::BTreeSet<_>>()),
+            "incomplete reservations"
+        );
         let body = event.digest()?;
         if let Some(record) = sqlx::query(
             "SELECT request_fingerprint,decision,started,outcome FROM invocation
@@ -104,7 +134,6 @@ impl Db {
             );
             return Ok((record.get::<String, _>("decision") != "granted").then_some("denied"));
         }
-        let route = &config.host.routes[owner.get::<&str, _>("route")];
         if route.approval_tasks.contains(&event.task) {
             let (request, actor) = approval.context("approval_required")?;
             let result = sqlx::query(
@@ -124,8 +153,14 @@ impl Db {
             );
         }
         let charge = route.implementation_task.as_ref() == Some(&event.task);
-        let denied =
-            charge && owner.get::<i64, _>("launches") >= owner.get::<i64, _>("launch_limit");
+        let denial = if owner.get::<i64, _>("repeats") >= 2 {
+            Some("repeated_failure")
+        } else if charge && owner.get::<i64, _>("launches") >= owner.get::<i64, _>("launch_limit") {
+            Some("candidate_limit")
+        } else {
+            None
+        };
+        let denied = denial.is_some();
         sqlx::query("INSERT INTO invocation(execution_id,invocation_id,request_fingerprint,task,role,agent,version,mode,profile,policy,decision,charged)
             VALUES(?,?,?,?,?,?,?,?,?,?,?,?)")
             .bind(id).bind(&event.invocation).bind(body).bind(&event.task).bind(&event.role)
@@ -147,7 +182,7 @@ impl Db {
             None,
         )
         .await?;
-        Ok(denied.then_some("candidate_limit"))
+        Ok(denial)
     }
 
     pub async fn record(&mut self, key: &str, event: &Event, timeout: u32) -> Result<()> {
@@ -179,15 +214,20 @@ impl Db {
                     "unknown outcome"
                 );
                 sqlx::query(
-                    "UPDATE invocation SET outcome=? WHERE execution_id=? AND invocation_id=?",
+                    "UPDATE invocation SET outcome=?,finished=? WHERE execution_id=? AND invocation_id=?",
                 )
                 .bind(&event.outcome)
+                .bind(now())
                 .bind(id)
                 .bind(&event.invocation)
                 .execute(&mut self.0)
                 .await?;
             }
             _ => anyhow::bail!("out of order event"),
+        }
+        if let Some(defect) = &event.defect {
+            sqlx::query("UPDATE issue SET repeats=CASE WHEN last_failure=? THEN repeats+1 ELSE 1 END,last_failure=? WHERE identity=?")
+                .bind(defect).bind(defect).bind(key).execute(&mut self.0).await?;
         }
         sqlx::query("UPDATE issue SET heartbeat=?,progress=CASE WHEN ? THEN ? ELSE progress END WHERE identity=?")
             .bind(now()).bind(event.event=="committed" && event.outcome!="stale").bind(now()).bind(key).execute(&mut self.0).await?;

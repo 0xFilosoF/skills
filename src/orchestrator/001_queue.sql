@@ -7,6 +7,7 @@ CREATE TABLE issue (
     route TEXT NOT NULL,
     revision TEXT NOT NULL,
     base TEXT NOT NULL,
+    contract TEXT NOT NULL,
     status TEXT NOT NULL,
     blocker TEXT,
     generation INTEGER NOT NULL DEFAULT 0,
@@ -49,11 +50,12 @@ CREATE TABLE invocation (
     mode TEXT NOT NULL,
     profile TEXT NOT NULL,
     policy TEXT NOT NULL,
-    decision TEXT NOT NULL,
+    decision TEXT NOT NULL CHECK(decision IN ('granted','denied')),
     charged INTEGER NOT NULL CHECK(charged IN (0,1)),
     started INTEGER,
     deadline INTEGER,
     outcome TEXT,
+    finished INTEGER,
     PRIMARY KEY(execution_id,invocation_id),
     CHECK(decision='granted' OR charged=0)
 );

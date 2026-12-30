@@ -33,6 +33,7 @@ pub(super) struct Event {
     pub fingerprint: String,
     pub event: String,
     pub outcome: String,
+    pub defect: Option<String>,
 }
 
 pub(super) enum ResultKind {
@@ -220,8 +221,12 @@ fn handoff(
     ensure!(
         current
             .iter()
-            .any(|i| i == issue && config.tracker.exclusion(i).is_none()),
+            .any(|i| i.same_assignment(issue) && config.exclusion(i).is_none()),
         "issue changed before handoff"
+    );
+    ensure!(
+        workspace::base(config)? == project.base,
+        "base changed after tracker refresh"
     );
     Ok(ResultKind::Review { snapshot, head })
 }

@@ -77,6 +77,7 @@ pub(super) struct Control {
     #[cfg(all(feature = "orchestrator", target_os = "linux"))]
     channel: Option<channel::Channel>,
     pub heartbeat: Duration,
+    pub managed: bool,
 }
 
 impl Control {
@@ -95,6 +96,7 @@ impl Control {
             3600
         };
         Ok(Self {
+            managed: path.is_some(),
             #[cfg(all(feature = "orchestrator", target_os = "linux"))]
             channel: path.map(channel::Channel::open).transpose()?,
             heartbeat: Duration::from_secs(seconds),
@@ -110,7 +112,14 @@ impl Control {
         Ok(())
     }
 
-    pub fn event(&self, ticket: &Ticket, attempt: u8, event: &str, outcome: &str) -> Result<()> {
+    pub fn event(
+        &self,
+        ticket: &Ticket,
+        attempt: u8,
+        event: &str,
+        outcome: &str,
+        defect: Option<&str>,
+    ) -> Result<()> {
         self.send(|| {
             let packet = &ticket.packet;
             let profile = ticket.profile.as_ref().map(|driver| driver.describe()).unwrap_or_else(|| {
@@ -120,7 +129,7 @@ impl Control {
             Ok(json!({
                 "event":event, "task":ticket.task, "invocation":format!("{}-{attempt}",ticket.task),
                 "role":packet["role"], "profile":profile, "policy":packet["basis"]["policy"],
-                "fingerprint":digest(&ticket.receipt)?, "outcome":outcome,
+                "fingerprint":digest(&ticket.receipt)?, "outcome":outcome, "defect":defect,
             }))
         })
     }

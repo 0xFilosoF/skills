@@ -7,7 +7,7 @@ default = "deny"
 id = "chart-source"
 effect = "allow"
 actions = ["fs.read"]
-targets = ["src/chart/**", "rule.md", "config/env.example.toml"]
+targets = ["src/chart/**", "qa/chart.py", "rule.md", "config/env.example.toml"]
 
 [[rules.entries]]
 id = "chart-patch"

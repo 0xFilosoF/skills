@@ -105,27 +105,29 @@ impl Db {
         let key = issue.key();
         let revision = issue.revision()?;
         let mut tx = self.0.begin_with("BEGIN IMMEDIATE").await?;
-        let old = sqlx::query("SELECT revision,base FROM issue WHERE identity=?")
+        let old = sqlx::query("SELECT revision,base,contract FROM issue WHERE identity=?")
             .bind(&key)
             .fetch_optional(&mut *tx)
             .await?;
         let changed = old.is_some_and(|r| {
-            r.get::<String, _>("revision") != revision || r.get::<String, _>("base") != base
+            r.get::<String, _>("revision") != revision
+                || r.get::<String, _>("base") != base
+                || r.get::<String, _>("contract") != config.digest
         });
         if changed {
             sqlx::query("UPDATE outbox SET state='revoked' WHERE identity=?")
                 .bind(&key)
                 .execute(&mut *tx)
                 .await?;
-            sqlx::query("UPDATE issue SET snapshot=NULL, status=CASE WHEN paused OR canceled OR status='lost' THEN status ELSE 'queued' END WHERE identity=?")
+            sqlx::query("UPDATE issue SET snapshot=NULL, repeats=0, last_failure=NULL, status=CASE WHEN paused OR canceled OR status='lost' THEN status ELSE 'queued' END WHERE identity=?")
                 .bind(&key).execute(&mut *tx).await?;
         }
-        sqlx::query("INSERT INTO issue(identity,ticket,owner,route,revision,base,status,launch_limit,retry_limit)
-            VALUES(?,?,?,?,?,?,'queued',?,?)
+        sqlx::query("INSERT INTO issue(identity,ticket,owner,route,revision,base,contract,status,launch_limit,retry_limit)
+            VALUES(?,?,?,?,?,?,?,'queued',?,?)
             ON CONFLICT(identity) DO UPDATE SET ticket=excluded.ticket, owner=excluded.owner,
-            route=excluded.route,revision=excluded.revision,base=excluded.base,
+            route=excluded.route,revision=excluded.revision,base=excluded.base,contract=excluded.contract,
             launch_limit=excluded.launch_limit,retry_limit=excluded.retry_limit")
-            .bind(&key).bind(&issue.issue).bind(&issue.owner).bind(&issue.route).bind(revision).bind(base)
+            .bind(&key).bind(&issue.issue).bind(&issue.owner).bind(&issue.route).bind(revision).bind(base).bind(&config.digest)
             .bind(route.and_then(|r| r.max_candidates).unwrap_or(3))
             .bind(route.and_then(|r| r.max_infrastructure_retries).unwrap_or(2))
             .execute(&mut *tx).await?;
@@ -222,8 +224,13 @@ impl Db {
                 .execute(&mut *tx)
                 .await?;
         }
+        let change = sqlx::query("UPDATE issue SET status=?,blocker=NULL WHERE identity=? AND (status<>? OR blocker IS NOT NULL)")
+            .bind(state).bind(key).bind(state).execute(&mut *tx).await?;
         tx.commit().await?;
-        self.state(key, state, None).await
+        if change.rows_affected() != 0 {
+            self.event(key, state, None, None, None).await?;
+        }
+        Ok(())
     }
 
     pub async fn backoff(&mut self, key: &str) -> Result<()> {
@@ -249,10 +256,13 @@ impl Db {
         self.stop(key, "retry").await
     }
 
-    pub async fn recover(&mut self) -> Result<()> {
-        let old = sqlx::query("SELECT e.identity,e.pid,e.state,i.paused,i.canceled,i.snapshot,i.retry_at
-            FROM execution e JOIN issue i ON i.identity=e.identity WHERE e.state IN ('starting','running','stopping','lost')")
-            .fetch_all(&mut self.0).await?;
+    pub async fn recover(&mut self, startup: bool) -> Result<()> {
+        // A crash can land between the operator transaction and worker shutdown,
+        // including a pause/cancel for an issue without a dispatcher.
+        let old = sqlx::query("SELECT i.identity,e.pid,e.state,i.paused,i.canceled,i.snapshot,i.retry_at
+            FROM issue i LEFT JOIN execution e ON i.identity=e.identity AND e.state<>'finished'
+            WHERE e.state='lost' OR (? AND (e.state IN ('starting','running','stopping') OR i.status='stopping'))")
+            .bind(startup).fetch_all(&mut self.0).await?;
         for row in old {
             let key: String = row.get("identity");
             let pid: Option<i64> = row.get("pid");
@@ -261,6 +271,9 @@ impl Db {
                     .try_exists()
                     .unwrap_or(true)
             });
+            if uncertain && !startup {
+                continue;
+            }
             let state = if uncertain {
                 "lost"
             } else if row.get::<bool, _>("canceled") {

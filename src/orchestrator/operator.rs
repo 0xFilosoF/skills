@@ -41,12 +41,38 @@ async fn read(socket: &mut UnixStream, limit: u64) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-pub(super) async fn handle(mut stream: UnixStream, tx: mpsc::Sender<Message>) -> Result<()> {
+pub(super) async fn handle(
+    mut stream: UnixStream,
+    tx: mpsc::Sender<Message>,
+    config: std::sync::Arc<super::config::Config>,
+) -> Result<()> {
     let actor = authenticate(&stream)?;
     let Request { command, after } = serde_json::from_slice(&read(&mut stream, 8192).await?)?;
+    // Resolve fresh host-side intent before forwarding an operator grant.
+    // The operator cannot provide the revision or attest to eligibility.
+    let refreshed = match &command {
+        WorkCommand::Approve { issue, .. } | WorkCommand::Resume { issue, .. } => {
+            let ticket = issue.clone();
+            tokio::task::spawn_blocking(move || {
+                let latest = config
+                    .tracker
+                    .read()
+                    .ok()?
+                    .into_iter()
+                    .find(|row| row.issue == ticket)?;
+                if config.exclusion(&latest).is_some() {
+                    return None;
+                }
+                Some((super::workspace::base(&config).ok()?, latest))
+            })
+            .await?
+        }
+        _ => None,
+    };
     let (reply, rx) = oneshot::channel();
     tx.send(Message::Operator {
         command,
+        refreshed,
         after,
         actor,
         reply,
@@ -118,7 +144,7 @@ fn display(value: &Value) -> Result<()> {
 pub(super) async fn client(socket: &Path, command: WorkCommand) -> Result<()> {
     let mut request = Request { command, after: 0 };
     loop {
-        let value = tokio::time::timeout(Duration::from_secs(10), send(socket, &request)).await??;
+        let value = tokio::time::timeout(Duration::from_secs(25), send(socket, &request)).await??;
         match &request.command {
             WorkCommand::List { json: false } => {
                 for row in value.as_array().context("invalid list")? {

@@ -29,7 +29,7 @@ class Host:
         self.git("init", "--quiet", "-b", "main")
         self.git("config", "user.email", "test@example.invalid")
         self.git("config", "user.name", "Test")
-        self.git("add", "ryvz.toml", "ryvz.lock", PLAN, "src", "rule.md")
+        self.git("add", "ryvz.toml", "ryvz.lock", "plans", "src", "qa", "rule.md")
         self.git("commit", "--quiet", "-m", "Reviewed base")
         self.storage = root / "state"
         self.tracker = root / "issues.json"
@@ -181,6 +181,31 @@ def run_test(test, **kwargs):
     print(f"{test.__name__} passed", flush=True)
 
 
+def checked(host):
+    config = host.config.read_text().replace(PLAN, "plans/chart-checked.toml")
+    host.config.write_text(config)
+    assert host.cli("serve", "--dry-run")["routes"]["chart"]["checker"]
+    host.start()
+    result = host.wait("human_review")
+    assert result["candidate"] == 2
+    assert host.db("select agent,outcome from invocation where task='qa' order by rowid") == [
+        ("checker", "returned"), ("checker", "published")]
+    # The local replay uses the same adapter and checker on the same base.
+    root = host.project
+    def flow(*args):
+        return json.loads(sp.check_output([BIN, "flow", *args], cwd=root))
+    flow("start", "local", "--plan", "plans/chart-checked.toml")
+    sp.run([BIN, "flow", "set", "local", "report", "--revision", "1"], input=json.dumps(issue()["report"]),
+           text=True, cwd=root, stdout=sp.DEVNULL, check=True)
+    replay = flow("run", "local", "--config", host.config, "--route", "chart",
+                  "--checker", "/usr/bin/python3", "--checker-arg", "qa/chart.py")
+    assert Counter(entry["task"] for entry in replay["events"]) == TASKS
+    receipt = flow("check", "local", "--expect", replay["snapshot"], "--export", "release")
+    assert receipt["files"] == {"src/chart/accept.mjs": digest(root / "release/src/chart/accept.mjs")}
+    assert host.git("show", result["review_head"] + ":src/chart/accept.mjs") == (
+        root / "release/src/chart/accept.mjs").read_text().strip()
+
+
 def approvals(host):
     host.start()
     initial = host.wait("approval_required")
@@ -284,6 +309,55 @@ def crash(host):
     assert host.db("select count(*) from invocation where task='rules'") == [(1,)]
 
 
+def repeated(host):
+    host.start()
+    final = host.wait("repeated_failure")
+    assert final["candidate"] == 2 and final["infrastructure_retries"] == 0
+    assert host.db("select repeats from issue") == [(2,)]
+    assert not final["review_head"]
+
+
+def fresh_approval(host):
+    host.start()
+    request = host.wait("approval_required")["approval"]["request"]
+    host.update(issue(approved=False))
+    host.cli("work", "approve", "QZ-431", "--request", request, fail="unavailable action")
+    assert host.wait("ineligible")["candidate"] == 0
+    assert host.db("select count(*) from approval where state='consumed'") == [(0,)]
+
+
+def independent(host):
+    # Both use the same relative baseline path, but own distinct output paths.
+    project = host.project
+    rules = project / "ryvz.toml"
+    rules.write_text(rules.read_text().replace('targets = ["src/chart/**"]',
+                                               'targets = ["src/chart/**", "src/other/**"]'))
+    sp.run([BIN, "lock"], cwd=project, check=True, stdout=sp.DEVNULL)
+    other = "plans/other.toml"
+    (project / other).write_text((project / PLAN).read_text().replace(
+        'source = "src/chart/accept.mjs"', 'source = "src/other/accept.mjs"'))
+    host.git("add", "ryvz.toml", "ryvz.lock", other)
+    host.git("commit", "--quiet", "-m", "Approve an independent output")
+    with host.config.open("a") as out:
+        out.write("""
+[routes.other]
+plan = "plans/other.toml"
+paths = ["src/other/**"]
+write_scopes = ["app/other"]
+implementation_task = "code"
+""")
+    host.update(issue(), issue(432), issue(433, route="other"))
+    host.start()
+    first = host.wait("approval_required")
+    assert host.wait("waiting_scope", "QZ-432")["blocked_by"] == "QZ-431"
+    done = host.wait("human_review", "QZ-433")
+    assert host.git("diff", "--name-only", "main", done["review_head"]) == "src/other/accept.mjs"
+    assert host.wait("approval_required")["approval"] == first["approval"]
+    host.cli("work", "cancel", "QZ-431")
+    assert host.wait("approval_required", "QZ-432")["generation"] == 1
+    assert host.wait("canceled")["candidate"] == 0
+
+
 def stale(host):
     host.start()
     first = host.wait("approval_required")
@@ -297,6 +371,7 @@ def stale(host):
 
 
 if __name__ == "__main__":
+    run_test(checked, route='checker = "/usr/bin/python3"\nchecker_args = ["qa/chart.py"]')
     run_test(parity)
     run_test(approvals, route='approval_tasks = ["code"]')
     run_test(expiry, route='approval_tasks = ["code"]', settings="approval_seconds = 2")
@@ -304,4 +379,7 @@ if __name__ == "__main__":
     run_test(backoff, route='max_infrastructure_retries = 1', patch='if task == "code": sys.exit(75)')
     run_test(paused, settings="no_progress_seconds = 2", patch='if task == "code": import time; time.sleep(20)')
     run_test(crash, route='approval_tasks = ["qa"]')
+    run_test(repeated, patch='packet.pop("feedback", None)')
+    run_test(independent, route='approval_tasks = ["code"]')
+    run_test(fresh_approval, route='approval_tasks = ["code"]')
     run_test(stale, route='approval_tasks = ["review"]')

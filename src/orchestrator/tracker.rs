@@ -68,6 +68,18 @@ impl Issue {
         format!("{}/{}", self.tenant, self.uuid)
     }
 
+    // Queue metadata may change independently from the approved assignment.
+    // Always check eligibility separately, including claim, PR and blocker state.
+    pub fn same_assignment(&self, other: &Self) -> bool {
+        self.tenant == other.tenant
+            && self.uuid == other.uuid
+            && self.issue == other.issue
+            && self.owner == other.owner
+            && self.report == other.report
+            && self.route == other.route
+            && self.review_feedback == other.review_feedback
+    }
+
     pub fn revision(&self) -> Result<String> {
         Ok(hash::hash_bytes(&serde_json::to_vec(&(
             self.key(),
@@ -348,5 +360,51 @@ fn parse_page(
         Some(false) => Ok(Value::Null),
         Some(true) => Ok(json!(string(info, "endCursor")?)),
         None => bail!("missing Linear page information"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn linear_accepts_only_complete_pages_and_matching_approvals() -> Result<()> {
+        let empty = json!({"pageInfo":{"hasNextPage":false},"nodes":[]});
+        let mut page = json!({"data":{"organization":{"id":"tenant"},"projects":{"nodes":[{"issues":{
+            "pageInfo":{"hasNextPage":true,"endCursor":"next"},
+            "nodes":[{"id":"id","identifier":"EX-1","title":"Title","description":"Details",
+                "state":{"name":"Todo"},"priority":0,"createdAt":"2026-01-01","assignee":null,
+                "labels":{"pageInfo":{"hasNextPage":false},"nodes":[{"name":"ryvz-ready"}]},
+                "attachments":empty,"inverseRelations":empty}]
+        }}]}}});
+        let mut approvals = BTreeMap::from([(
+            "tenant/id".into(),
+            Approval {
+                revision: String::new(),
+                owner: "Web".into(),
+                route: "chart".into(),
+                review_feedback: String::new(),
+            },
+        )]);
+        let mut issues = Vec::new();
+        assert_eq!(parse_page(&page, &approvals, &mut issues)?, "next");
+        assert!(!issues[0].approved);
+        approvals.get_mut("tenant/id").unwrap().revision = issues[0].revision()?;
+        parse_page(&page, &approvals, &mut issues)?;
+        assert!(issues[1].approved);
+        let row = &mut page["data"]["projects"]["nodes"][0]["issues"]["nodes"][0];
+        row["description"] = json!("Updated brief");
+        row["attachments"]["nodes"] = json!([{"url":"https://example.invalid/repo/pull/42"}]);
+        row["inverseRelations"]["nodes"] =
+            json!([{"type":"blocks","issue":{"state":{"type":"started"},"identifier":"EX-2"}}]);
+        parse_page(&page, &approvals, &mut issues)?;
+        assert!(!issues[2].approved && issues[2].existing_pr);
+        assert_eq!(issues[2].blocked_by.as_deref(), Some("EX-2"));
+        page["data"]["projects"]["nodes"][0]["issues"]["nodes"][0]["labels"]["pageInfo"]["hasNextPage"] =
+            json!(true);
+        assert!(parse_page(&page, &approvals, &mut issues).is_err());
+        page["errors"] = json!([{"message":"partial result"}]);
+        assert!(parse_page(&page, &approvals, &mut issues).is_err());
+        Ok(())
     }
 }

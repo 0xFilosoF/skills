@@ -58,7 +58,8 @@ impl Settings {
                 && (1..=86400).contains(&config.poll_seconds)
                 && (1..=3600).contains(&config.heartbeat_seconds)
                 && config.lost_contact_seconds > config.heartbeat_seconds
-                && config.no_progress_seconds > 0
+                && config.lost_contact_seconds <= 86400
+                && (1..=86400).contains(&config.no_progress_seconds)
                 && (1..=86400).contains(&config.timeout_seconds)
                 && (1..=3600).contains(&config.shutdown_grace_seconds)
                 && (1..=86400).contains(&config.approval_seconds),
@@ -112,7 +113,16 @@ impl Config {
                 && !file.canonicalize()?.starts_with(&checkout)
                 && !settings.state_dir.starts_with(&checkout)
                 && !checkout.starts_with(&settings.state_dir)
-                && !repository.is_empty()
+                && repository
+                    .split_once('/')
+                    .is_some_and(
+                        |(owner, repo)| [owner, repo].iter().all(|part| !part.is_empty()
+                            && *part != "."
+                            && *part != ".."
+                            && part
+                                .bytes()
+                                .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b)))
+                    )
                 && trusted_ref.starts_with("refs/")
                 && !trusted_ref.contains("..")
                 && trusted_ref
@@ -161,9 +171,7 @@ impl Config {
         );
         Ok(())
     }
-}
 
-impl Config {
     pub fn exclusion(&self, issue: &super::tracker::Issue) -> Option<&'static str> {
         self.tracker
             .exclusion(issue)

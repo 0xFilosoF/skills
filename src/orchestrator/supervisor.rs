@@ -38,6 +38,7 @@ struct Live {
     cancel: watch::Sender<bool>,
     stopping: Option<&'static str>,
     failure: Option<&'static str>,
+    held: bool,
     approval: Option<Approval>,
     last_contact: i64,
 }
@@ -105,9 +106,10 @@ pub(super) async fn run(config: Arc<Config>, db: Db, listener: UnixListener) -> 
                 let (stream,_)=socket?;
                 if let Ok(permit)=capacity.clone().try_acquire_owned() {
                     let tx=tx.clone();
+                    let config=config.clone();
                     tokio::spawn(async move {
                         let _permit=permit;
-                        let _=timeout(Duration::from_secs(10),operator::handle(stream,tx)).await;
+                        let _=timeout(Duration::from_secs(24),operator::handle(stream,tx,config)).await;
                     });
                 }
             }
@@ -180,13 +182,16 @@ impl Supervisor {
     }
 
     async fn reconcile(&mut self, base: &str, issues: Vec<Issue>) -> Result<()> {
+        self.db.recover(false).await?;
         self.online = true;
         self.eligible.clear();
         let latest: BTreeMap<_, _> = issues.iter().map(|issue| (issue.key(), issue)).collect();
         for key in self.active.keys().cloned().collect::<Vec<_>>() {
             let live = &self.active[&key];
             if latest.get(&key).is_none_or(|issue| {
-                **issue != live.issue || base != live.base || self.config.exclusion(issue).is_some()
+                !issue.same_assignment(&live.issue)
+                    || base != live.base
+                    || self.config.exclusion(issue).is_some()
             }) {
                 self.stop(&key, "queued").await?;
             }
@@ -234,6 +239,7 @@ impl Supervisor {
                 cancel,
                 stopping: None,
                 failure: None,
+                held: false,
                 approval: None,
                 last_contact: now(),
             },
@@ -298,11 +304,12 @@ impl Supervisor {
             }
             Message::Operator {
                 command,
+                refreshed,
                 after,
                 actor,
                 reply,
             } => {
-                let result=self.command(command,after,actor).await
+                let result=self.command(command,after,actor,refreshed).await
                     .map_err(|_|"unknown issue or unavailable action. Check work show and the current request");
                 let _ = reply.send(result);
             }
@@ -317,6 +324,9 @@ impl Supervisor {
         }
         if let Some(state) = job.stopping {
             return self.db.stop(key, state).await;
+        }
+        if job.held {
+            return self.db.stop(key, "held").await;
         }
         if let Some(reason) = job.failure {
             if reason == "transient" && matches!(result, ResultKind::Failed("dispatcher_failed")) {
@@ -383,10 +393,12 @@ impl Supervisor {
                 self.db
                     .record(key, &event, self.config.settings.timeout_seconds)
                     .await?;
-                if event.event == "failed" || event.outcome == "held" {
+                if event.outcome == "held" {
+                    job.held = true;
+                }
+                if event.event == "failed" {
                     job.failure = Some(match event.outcome.as_str() {
                         "transient" => "transient",
-                        "held" => "held",
                         _ => "contract",
                     });
                 }
@@ -396,7 +408,13 @@ impl Supervisor {
         Ok(())
     }
 
-    async fn command(&mut self, command: WorkCommand, after: i64, actor: u32) -> Result<Value> {
+    async fn command(
+        &mut self,
+        command: WorkCommand,
+        after: i64,
+        actor: u32,
+        refreshed: Option<(String, Issue)>,
+    ) -> Result<Value> {
         use WorkCommand::*;
         let stall = self.config.settings.no_progress_seconds;
         let name = match &command {
@@ -410,6 +428,16 @@ impl Supervisor {
             | Reject { issue, .. } => issue.clone(),
         };
         let key = self.db.identity(&name).await?;
+        if matches!(command, Approve { .. } | Resume { .. }) {
+            let (base, issue) = refreshed.context("no fresh tracker authorization")?;
+            ensure!(issue.key() == key, "identity changed");
+            if let Some(live) = self.active.get(&key) {
+                ensure!(
+                    live.base == base && live.issue.same_assignment(&issue),
+                    "approval superseded"
+                );
+            }
+        }
         match command {
             Events { .. } => return self.db.events(&key, after).await,
             Show { .. } => return Ok(self.db.list(Some(&name), stall).await?[0].take()),

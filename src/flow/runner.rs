@@ -17,9 +17,30 @@ use {
     std::{ffi::OsString, process::Command, sync::mpsc, thread, time::Duration},
 };
 
+#[derive(serde::Serialize)]
 enum Response {
     Worker(Reply),
     Checker(Checked),
+}
+
+// Ignore revision counters when identical candidate bytes and feedback recur.
+// Only the digest leaves Flow. The supervisor never receives findings or values.
+fn defect(ticket: &Ticket, response: &Response) -> Result<String> {
+    let packet = &ticket.packet;
+    let inputs: Map<_> = packet["inputs"]
+        .as_object()
+        .context("missing inputs")?
+        .iter()
+        .map(|(key, item)| (key.clone(), &item["value"]))
+        .collect();
+    let basis: Map<_> = packet["basis"]
+        .as_object()
+        .context("missing basis")?
+        .iter()
+        .filter(|(key, _)| !key.starts_with("input:"))
+        .map(|(key, item)| (key.clone(), item))
+        .collect();
+    super::state::digest(&(&ticket.task, inputs, basis, response))
 }
 
 struct Programs {
@@ -52,8 +73,21 @@ impl Programs {
             adapter.args(&self.worker[1..]);
             adapter
         };
-        let event = |name| self.control.event(ticket, attempt, name, "");
+        let event = |name| self.control.event(ticket, attempt, name, "", None);
         event("request_start")?;
+        if self.control.managed {
+            // An operator may have spent minutes reviewing this request.
+            let name = ticket.packet["flow"]
+                .as_str()
+                .context("missing managed flow")?;
+            Store::new(name.into()).read(|state, view| {
+                ensure!(
+                    state.current(view, &ticket.task, &ticket.receipt)?,
+                    "inputs changed while waiting for a grant"
+                );
+                Ok(())
+            })?;
+        }
         let mut heartbeat = self.control.heartbeat;
         let output = process::observed(adapter, &ticket.packet, self.timeout, LIMIT, |elapsed| {
             if elapsed.is_zero() {
@@ -83,7 +117,22 @@ pub(super) fn run(args: Run) -> Result<Value> {
         .checker
         .map(|program| Binding::resolve(&program, args.checker_arg))
         .transpose()?;
-    if selected.is_some() {
+    if let Some(selected) = &selected {
+        let config = crate::agents::config::Host::load(&selected.config)?;
+        let route = config
+            .routes
+            .get(&selected.route)
+            .context("unknown host route")?;
+        ensure!(
+            control.managed || route.approval_tasks.is_empty(),
+            "approval_required. This route needs the supervisor"
+        );
+        if let Some(path) = &route.checker {
+            ensure!(
+                checker.as_ref() == Some(&Binding::resolve(path, route.checker_args.clone())?),
+                "checker does not match the reviewed host route"
+            );
+        }
         isolation::probe()?;
     }
     if selected.is_some() || checker.is_some() {
@@ -93,7 +142,7 @@ pub(super) fn run(args: Run) -> Result<Value> {
                 "resume using the original host config and route"
             );
             ensure!(
-                !view.protected || args.checks_only || selected.is_some(),
+                !view.protected || selected.is_some(),
                 "schema 3 workers require --config and --route"
             );
             ensure!(
@@ -198,7 +247,16 @@ pub(super) fn run(args: Run) -> Result<Value> {
             };
             let key = &ticket.task;
             active.remove(key);
+            let mut finding = None;
             let outcome = reply.and_then(|r| {
+                if programs.control.managed
+                    && matches!(
+                        &r,
+                        Response::Worker(Reply::Return(_)) | Response::Checker(_)
+                    )
+                {
+                    finding = Some(defect(&ticket, &r)?);
+                }
                 store.write(|state, view| match r {
                     Response::Worker(reply) => state.submit(view, key, &ticket.receipt, reply),
                     Response::Checker(reply) => state.checked(view, &ticket, reply),
@@ -212,7 +270,14 @@ pub(super) fn run(args: Run) -> Result<Value> {
                 Err(e) if e.is::<process::Transient>() => ("failed", "transient"),
                 Err(_) => ("failed", "contract"),
             };
-            if let Err(error) = programs.control.event(&ticket, counts[key], event, code) {
+            if code != "returned" {
+                finding = None;
+            }
+            if let Err(error) =
+                programs
+                    .control
+                    .event(&ticket, counts[key], event, code, finding.as_deref())
+            {
                 failure.get_or_insert(error);
             }
             match outcome {

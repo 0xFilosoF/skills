@@ -20,6 +20,8 @@ fn next(state: &str) -> &'static str {
         "retry" => "Wait for the saved retry deadline",
         "candidate_limit" | "retry_limit" => "Review the issue budget",
         "ineligible" => "Resolve the tracker exclusion",
+        "repeated_failure" => "Supply new evidence for the recurring defect",
+        "held" => "Review the controlling Flow for missing input or a repair limit",
         "stopping" => "Wait for confirmed shutdown",
         _ => "Inspect the problem before explicit resume",
     }
@@ -62,6 +64,11 @@ impl Db {
                     .await?;
             let blocks:Vec<String>=sqlx::query_scalar("SELECT ticket FROM issue WHERE blocker=? AND status='waiting_scope' ORDER BY ticket")
                 .bind(&name).fetch_all(&mut self.0).await?;
+            let last=sqlx::query("SELECT task,outcome,finished FROM invocation WHERE execution_id=?
+                AND outcome IS NOT NULL ORDER BY finished DESC,rowid DESC LIMIT 1")
+                .bind(id).fetch_optional(&mut self.0).await?.map(|v|json!({
+                    "task":v.get::<String,_>("task"),"outcome":v.get::<String,_>("outcome"),"at":v.get::<i64,_>("finished"),
+                }));
             let progress: Option<i64> = row.get("progress");
             let heartbeat: Option<i64> = row.get("heartbeat");
             let state = if state == "running" && progress.is_some_and(|t| now() - t >= stall as i64)
@@ -77,7 +84,7 @@ impl Db {
                 "candidate":row.get::<i64,_>("launches"),"candidate_limit":row.get::<i64,_>("launch_limit"),
                 "infrastructure_retries":row.get::<i64,_>("retries"), "retry_at":row.get::<Option<i64>,_>("retry_at"),
                 "active_steps":active,"approval":pending,"last_heartbeat_at":heartbeat,
-                "last_progress_at":progress,"seconds_since_progress":progress.map(|t|(now()-t).max(0)),
+                "last_progress_at":progress,"last_result":last,"seconds_since_progress":progress.map(|t|(now()-t).max(0)),
                 "blocked_by":row.get::<Option<String>,_>("blocker"),"blocks":blocks,"next":next(state),
                 "revision":row.get::<String,_>("revision"),"base":row.get::<String,_>("base"),
                 "snapshot":row.get::<Option<String>,_>("snapshot"),"review_head":head,

@@ -51,6 +51,7 @@ impl Host {
             &self.security,
             &route.paths,
             &route.required_policies,
+            route.approval_tasks.contains(task),
             &self.project.knowledge_root,
             id,
             driver,

@@ -56,6 +56,7 @@ enum Message {
     },
     Operator {
         command: WorkCommand,
+        refreshed: Option<(String, tracker::Issue)>,
         after: i64,
         actor: u32,
         reply: oneshot::Sender<Result<Value, &'static str>>,
@@ -133,7 +134,7 @@ pub(crate) fn serve(file: PathBuf, dry_run: bool) -> Result<()> {
     let runtime = runtime()?;
     let result = runtime.block_on(async {
         let mut db = Db::open(root, false).await?;
-        db.recover().await?;
+        db.recover(true).await?;
         let listener = UnixListener::bind(&socket)?;
         supervisor::run(Arc::new(config), db, listener).await
     });
@@ -180,3 +181,6 @@ async fn inspect(config: &Config) -> Result<()> {
     }))?)?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

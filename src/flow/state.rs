@@ -424,7 +424,7 @@ impl State {
         self.plan.checks.contains_key(key)
     }
 
-    fn current(&self, view: &View, key: &str, receipt: &str) -> Result<bool> {
+    pub(super) fn current(&self, view: &View, key: &str, receipt: &str) -> Result<bool> {
         Ok(view
             .ready
             .get(key)
