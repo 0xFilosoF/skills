@@ -224,6 +224,43 @@ processes and SQLite with the file tracker. Linear uses recorded response
 shapes in unit tests. Validate real credentials, permissions and project
 states separately before deployment.
 
+### Replay a local OpenBoard queue
+
+The [optional release test](../tests/openboard.py) drives the
+[OpenBoard v0.3.0 CLI](https://github.com/igorsyrbu/openboard/blob/v0.3.0/AGENTS.md)
+in a private Bubblewrap namespace with a new store, no network and no
+access to your board. Use a reviewed headless binary. To build the one
+tested here, run the following in a prepared checkout on Linux.
+
+```sh
+(
+  set -e
+  lab=$(mktemp -d)
+  trap 'rm -rf -- "$lab"' EXIT
+  git clone --depth 1 --branch v0.3.0 https://github.com/igorsyrbu/openboard.git "$lab/board"
+  test "$(git -C "$lab/board" rev-parse HEAD)" = fb83880d1002b02a1ecb7f50915499e000391b03
+  cargo build --locked --manifest-path "$lab/board/core/Cargo.toml" --target-dir "$lab/build" \
+    --bin openboard --no-default-features
+  export RYVZ_TEST_OPENBOARD="$lab/build/debug/openboard"
+  cargo build --locked --features orchestrator
+  RYVZ_BIN="${CARGO_TARGET_DIR:-$PWD/target}/debug/ryvz" python3 tests/openboard.py
+)
+```
+
+For repeat runs with a local binary, use
+`RYVZ_TEST_OPENBOARD=/absolute/path/to/openboard scripts/verify.sh`.
+This also enables the isolation suite. The board test itself runs offline.
+It checks an agent claim, an unapproved card, a dependency and two local
+repairs. Changing a reviewed brief invalidates the second handoff.
+
+The test driver reads the board through JSON, checks a fixed list of
+approved briefs and atomically replaces the file tracker at each step.
+It alone edits the cards. The supervisor never receives a claim key.
+Keep this single-writer fixture separate from real queues. It has no
+continuous refresh, atomic cross-store claim or recovery after a failed
+refresh. A live adapter would need those guarantees and an independent
+approval bound to the exact board, task, route and revision.
+
 ### Trust boundaries
 
 - Both schemas refuse protected filenames, credential locations, control

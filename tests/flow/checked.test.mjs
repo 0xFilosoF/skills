@@ -44,6 +44,37 @@ function project(t, contract = plan) {
   return { root, read, write, send, flow, ticket, post, run, checks, status, report, set, submit }
 }
 
+test('a correction keeps the author’s skills and only checked results reach the reviewer', t => {
+  const p = project(t)
+  function packet(task, role, skills) {
+    const ticket = p.ticket(task)
+    assert.equal(ticket.role, role)
+    assert.deepEqual(Object.keys(ticket.skills).sort(), skills)
+    for (const [id, skill] of Object.entries(ticket.skills)) {
+      assert.equal(skill.text, exec(p.root, cli, ['read', id]))
+      assert.equal(skill.checksum, JSON.parse(exec(p.root, cli, ['why', id])).source_checksum)
+    }
+    return ticket
+  }
+  const author = () => packet('faq', 'marketing', ['writing-clearly-and-concisely'])
+  const first = author()
+  packet('policy', 'product', ['prioritize-assumptions'])
+  p.submit(faq.replace('14', '30'))
+  p.checks()
+  assert.deepEqual(p.status().ready, ['faq'])
+  const retry = author()
+  assert.equal(retry.feedback.from, 'refunds')
+  assert.deepEqual(retry.skills, first.skills)
+  assert.deepEqual(Object.keys(retry.inputs).sort(), ['brief', 'days'])
+  p.post('faq', { value: { text: faq } })
+  p.checks()
+  const review = packet('review', 'engineering', ['code-review', 'grilling'])
+  assert.deepEqual(review.bundles, ['review'])
+  assert.equal(review.inputs.faq.value.text, faq)
+  assert.equal(review.inputs.policy.value.text, policy)
+  assert.deepEqual(review.inputs.refunds.value.cases, { 'customer-window': 'pass', 'staff-window': 'pass' })
+})
+
 test('Q1–Q2 only checker evidence can open review, and a watched suite reopens it', t => {
   const p = project(t)
   assert.throws(() => p.flow('run', 'tickets', '--', node, 'work.mjs'), /require --checker/)

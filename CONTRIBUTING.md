@@ -71,6 +71,8 @@ and tracker tests. On a disposable host with working Bubblewrap, Python,
 system Node and unprivileged user namespaces, set `RYVZ_TEST_ISOLATION=1`
 to run the [native pilot tests](docs/native-orchestration.md#verify-the-pilot).
 This includes a real foreground supervisor against a local file tracker.
+To exercise the same service with an ephemeral [OpenBoard queue](docs/native-orchestration.md#replay-a-local-openboard-queue),
+set `RYVZ_TEST_OPENBOARD` to an absolute path to the v0.3.0 CLI.
 Use a separate `CARGO_TARGET_DIR` if another test suite is using the binary.
 
 ## Send a change

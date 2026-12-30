@@ -22,7 +22,7 @@ def issue(number=431, route="chart", **changes):
 
 
 class Host:
-    def __init__(self, root, route="", settings="", patch=""):
+    def __init__(self, root, route="", settings="", patch="", plan=PLAN):
         self.root = root
         self.project, self.adapter, self.config = prepare(root)
         init(self.project)
@@ -33,7 +33,7 @@ class Host:
         self.git("commit", "--quiet", "-m", "Reviewed base")
         self.storage = root / "state"
         self.tracker = root / "issues.json"
-        initial = self.config.read_text()
+        initial = self.config.read_text().replace(PLAN, plan)
         if patch:
             before = digest(self.adapter)
             self.adapter.write_text(self.adapter.read_text().replace("def answer():", patch + "\ndef answer():"))
@@ -181,9 +181,12 @@ def run_test(test, **kwargs):
     print(f"{test.__name__} passed", flush=True)
 
 
+def run_checked_test(test):
+    run_test(test, route='checker = "/usr/bin/python3"\nchecker_args = ["qa/chart.py"]',
+             plan="plans/chart-checked.toml")
+
+
 def checked(host):
-    config = host.config.read_text().replace(PLAN, "plans/chart-checked.toml")
-    host.config.write_text(config)
     assert host.cli("serve", "--dry-run")["routes"]["chart"]["checker"]
     host.start()
     result = host.wait("human_review")
@@ -393,7 +396,7 @@ def stale(host):
 
 
 if __name__ == "__main__":
-    run_test(checked, route='checker = "/usr/bin/python3"\nchecker_args = ["qa/chart.py"]')
+    run_checked_test(checked)
     run_test(parity)
     run_test(approvals, route='approval_tasks = ["code"]')
     run_test(expiry, route='approval_tasks = ["code"]', settings="approval_seconds = 2")
