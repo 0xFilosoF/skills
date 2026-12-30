@@ -83,10 +83,47 @@ impl Issue {
     pub fn revision(&self) -> Result<String> {
         Ok(hash::hash_bytes(&serde_json::to_vec(&(
             self.key(),
+            &self.issue,
+            &self.owner,
             &self.route,
             &self.report,
             &self.review_feedback,
         ))?))
+    }
+}
+
+/// Authorizations from the most recent successful tracker and base read.
+/// An empty view withholds both new grants and previously prepared handoffs.
+#[derive(Default)]
+pub(super) struct Intake {
+    base: String,
+    contract: String,
+    revisions: BTreeMap<String, String>,
+}
+
+impl Intake {
+    pub fn new(config: &super::Config, base: &str, issues: &[Issue]) -> Result<Self> {
+        let mut revisions = BTreeMap::new();
+        for issue in issues {
+            if config.exclusion(issue).is_none() {
+                revisions.insert(issue.key(), issue.revision()?);
+            }
+        }
+        Ok(Self {
+            base: base.to_owned(),
+            contract: config.digest.clone(),
+            revisions,
+        })
+    }
+
+    pub fn contains(&self, key: &str) -> bool {
+        self.revisions.contains_key(key)
+    }
+
+    pub fn current(&self, key: &str, revision: &str, base: &str, contract: &str) -> bool {
+        self.base == base
+            && self.contract == contract
+            && self.revisions.get(key).is_some_and(|r| r == revision)
     }
 }
 

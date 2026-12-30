@@ -1,6 +1,10 @@
 //! Exercise the real SQLite constraints without Git, a live tracker or a sandbox.
 
-use super::{job::Event, tracker::Issue, *};
+use super::{
+    job::Event,
+    tracker::{Intake, Issue},
+    *,
+};
 
 fn service(root: &Path) -> Result<Config> {
     let path = root.join("service.toml");
@@ -53,6 +57,7 @@ fn issue(n: u32, route: &str) -> Issue {
 async fn competing_writers_and_nested_paths() -> Result<()> {
     let root = tempfile::tempdir()?;
     let config = service(root.path())?;
+    let intake = Intake::default();
     let mut first = Db::open(root.path(), false).await?;
     let mut other = Db::open(root.path(), false).await?;
     let chart = issue(1, "one");
@@ -64,7 +69,10 @@ async fn competing_writers_and_nested_paths() -> Result<()> {
     let (a, b) = tokio::join!(first.claim(&config, &chart), other.claim(&config, &chart));
     assert_eq!(a?.into_iter().chain(b?).collect::<Vec<_>>(), [1]);
     assert!(other.claim(&config, &nested).await?.is_none());
-    assert_eq!(other.list(Some("EX-2"), 5).await?[0]["blocked_by"], "EX-1");
+    assert_eq!(
+        other.list(Some("EX-2"), 5, &intake).await?[0]["blocked_by"],
+        "EX-1"
+    );
     assert_eq!(other.claim(&config, &pricing).await?, Some(1));
     first.stop(&chart.key(), "human_review").await?;
     assert!(other.claim(&config, &nested).await?.is_none());
@@ -77,6 +85,7 @@ async fn competing_writers_and_nested_paths() -> Result<()> {
 async fn replay_uses_one_debit_and_checks_every_reservation() -> Result<()> {
     let root = tempfile::tempdir()?;
     let config = service(root.path())?;
+    let intake = Intake::default();
     let mut db = Db::open(root.path(), false).await?;
     let chart = issue(1, "one");
     let key = chart.key();
@@ -106,10 +115,13 @@ async fn replay_uses_one_debit_and_checks_every_reservation() -> Result<()> {
     event.event = "started".into();
     db.record(&key, &event, 30).await?;
     assert!(db.grant(&config, &key, &event, None).await.is_err());
-    assert_eq!(db.list(Some("EX-1"), 60).await?[0]["candidate"], 1);
+    assert_eq!(db.list(Some("EX-1"), 60, &intake).await?[0]["candidate"], 1);
     // A restart while a recorded PID is still alive must not reassign the scope.
     db.recover(true).await?;
-    assert_eq!(db.list(Some("EX-1"), 60).await?[0]["state"], "lost");
+    assert_eq!(
+        db.list(Some("EX-1"), 60, &intake).await?[0]["state"],
+        "lost"
+    );
     assert!(db.claim(&config, &chart).await?.is_none());
     assert!(db.grant(&config, &key, &event, None).await.is_err());
     sqlx::query("UPDATE execution SET pid=NULL")
@@ -124,7 +136,32 @@ async fn replay_uses_one_debit_and_checks_every_reservation() -> Result<()> {
         .execute(&mut db.0)
         .await?;
     assert!(db.grant(&config, &key, &event, None).await.is_err());
-    assert_eq!(db.list(Some("EX-1"), 60).await?[0]["candidate"], 1);
+    assert_eq!(db.list(Some("EX-1"), 60, &intake).await?[0]["candidate"], 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn review_requires_a_current_tracker_assignment_and_base() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let config = service(root.path())?;
+    let mut db = Db::open(root.path(), false).await?;
+    let mut chart = issue(1, "one");
+    let key = chart.key();
+    db.observe(&chart, "base", &config).await?;
+    let generation = db.claim(&config, &chart).await?.unwrap();
+    db.review(&key, generation, "snapshot", "head").await?;
+    let current = Intake::new(&config, "base", std::slice::from_ref(&chart))?;
+    let moved = Intake::new(&config, "other", std::slice::from_ref(&chart))?;
+    chart.owner = "new-owner".into();
+    let reassigned = Intake::new(&config, "base", &[chart])?;
+    for intake in [Intake::default(), moved, reassigned] {
+        let row = &db.list(None, 60, &intake).await?[0];
+        assert_eq!(row["state"], "awaiting_refresh");
+        assert!(row["snapshot"].is_null() && row["review_head"].is_null());
+    }
+    let row = &db.list(None, 60, &current).await?[0];
+    assert_eq!(row["state"], "human_review");
+    assert_eq!(row["review_head"], "head");
     Ok(())
 }
 
@@ -133,6 +170,7 @@ async fn only_a_current_owner_can_prepare_review_and_cancellation_survives_inter
 -> Result<()> {
     let root = tempfile::tempdir()?;
     let config = service(root.path())?;
+    let intake = Intake::default();
     let mut db = Db::open(root.path(), false).await?;
     let chart = issue(1, "one");
     let key = chart.key();
@@ -142,7 +180,7 @@ async fn only_a_current_owner_can_prepare_review_and_cancellation_survives_inter
     db.control(&key, "cancel", 123, "operator request").await?;
     assert!(db.review(&key, 1, "snapshot", "head").await.is_err());
     db.recover(true).await?;
-    let item = &db.list(Some("EX-1"), 60).await?[0];
+    let item = &db.list(Some("EX-1"), 60, &intake).await?[0];
     assert_eq!(item["state"], "canceled");
     assert!(item["snapshot"].is_null());
     let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM reservation")

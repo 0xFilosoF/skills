@@ -156,11 +156,12 @@ async fn inspect(config: &Config) -> Result<()> {
         }));
     }
     let issues = config.tracker.read()?;
+    let intake = tracker::Intake::new(config, &base, &issues)?;
     let root = &config.settings.state_dir;
     let ownership = if check_directory(root).is_ok() && root.join("state.sqlite3").is_file() {
         match Db::open(root, true).await {
             Ok(mut db) => db
-                .list(None, config.settings.no_progress_seconds)
+                .list(None, config.settings.no_progress_seconds, &intake)
                 .await
                 .ok(),
             Err(_) => None,

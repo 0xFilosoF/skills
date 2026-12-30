@@ -326,6 +326,28 @@ def fresh_approval(host):
     assert host.db("select count(*) from approval where state='consumed'") == [(0,)]
 
 
+def review_outage(host):
+    host.start()
+    ready = host.wait("human_review")
+    host.tracker.unlink()
+    unavailable = host.wait("awaiting_refresh", timeout=5)
+    assert unavailable["review_head"] is None and unavailable["snapshot"] is None
+    assert unavailable["candidate"] == ready["candidate"]
+    # A restart with no successful poll cannot restore a historical handoff.
+    host.stop()
+    host.start()
+    assert host.wait("awaiting_refresh")["review_head"] is None
+    host.update(issue())
+    assert host.wait("human_review")["review_head"] == ready["review_head"]
+    assert host.db("select sum(charged) from invocation") == [(2,)]
+    host.stop()
+    # A preview compares the latest assignment with the stored one read-only.
+    host.update(issue(owner="Mobile"))
+    preview = host.cli("serve", "--dry-run")["ownership"][0]
+    assert preview["state"] == "awaiting_refresh" and preview["review_head"] is None
+    assert host.db("select state from outbox") == [("review",)]
+
+
 def independent(host):
     # Both use the same relative baseline path, but own distinct output paths.
     project = host.project
@@ -382,4 +404,5 @@ if __name__ == "__main__":
     run_test(repeated, patch='packet.pop("feedback", None)')
     run_test(independent, route='approval_tasks = ["code"]')
     run_test(fresh_approval, route='approval_tasks = ["code"]')
+    run_test(review_outage)
     run_test(stale, route='approval_tasks = ["review"]')

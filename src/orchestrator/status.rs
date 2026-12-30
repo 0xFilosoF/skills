@@ -1,7 +1,7 @@
 //! Public views expose progress and reason codes. No brief, adapter output or credential.
 
 use {
-    super::{db::Db, now},
+    super::{db::Db, now, tracker::Intake},
     anyhow::Result,
     serde_json::{Value, json},
     sqlx::Row,
@@ -16,6 +16,7 @@ fn next(state: &str) -> &'static str {
         "stalled" | "lost" => "Inspect the existing worker before recovery",
         "approval_required" => "Approve or reject the pending invocation",
         "human_review" => "Review the local commit and run project CI",
+        "awaiting_refresh" => "Verify the tracker, host settings and trusted base before review",
         "terminal" | "canceled" => "No active work",
         "retry" => "Wait for the saved retry deadline",
         "candidate_limit" | "retry_limit" => "Review the issue budget",
@@ -28,7 +29,12 @@ fn next(state: &str) -> &'static str {
 }
 
 impl Db {
-    pub async fn list(&mut self, ticket: Option<&str>, stall: u64) -> Result<Value> {
+    pub async fn list(
+        &mut self,
+        ticket: Option<&str>,
+        stall: u64,
+        intake: &Intake,
+    ) -> Result<Value> {
         let rows=sqlx::query("SELECT i.*, e.id AS exec,e.pid FROM issue i LEFT JOIN execution e
             ON i.identity=e.identity AND e.state<>'finished' WHERE ? IS NULL OR i.ticket=? ORDER BY i.ticket")
             .bind(ticket).bind(ticket).fetch_all(&mut self.0).await?;
@@ -57,11 +63,25 @@ impl Db {
                     "expires":item.get::<i64,_>("expires"), "action":"launch","rule":"host.approval_tasks",
                     "actor":"service owner",
                 }));
-            let head: Option<String> =
-                sqlx::query_scalar("SELECT head FROM outbox WHERE identity=? AND state='review'")
-                    .bind(&identity)
-                    .fetch_optional(&mut self.0)
-                    .await?;
+            let mut snapshot: Option<String> = row.get("snapshot");
+            let mut head: Option<String> = None;
+            if state == "human_review"
+                && intake.current(
+                    &identity,
+                    row.get("revision"),
+                    row.get("base"),
+                    row.get("contract"),
+                )
+            {
+                head = sqlx::query_scalar(
+                    "SELECT head FROM outbox WHERE identity=? AND generation=? AND snapshot=? AND state='review'",
+                )
+                .bind(&identity)
+                .bind(row.get::<i64, _>("generation"))
+                .bind(&snapshot)
+                .fetch_optional(&mut self.0)
+                .await?;
+            }
             let blocks:Vec<String>=sqlx::query_scalar("SELECT ticket FROM issue WHERE blocker=? AND status='waiting_scope' ORDER BY ticket")
                 .bind(&name).fetch_all(&mut self.0).await?;
             let last=sqlx::query("SELECT task,outcome,finished FROM invocation WHERE execution_id=?
@@ -71,8 +91,10 @@ impl Db {
                 }));
             let progress: Option<i64> = row.get("progress");
             let heartbeat: Option<i64> = row.get("heartbeat");
-            let state = if state == "running" && progress.is_some_and(|t| now() - t >= stall as i64)
-            {
+            let state = if state == "human_review" && head.is_none() {
+                snapshot = None;
+                "awaiting_refresh"
+            } else if state == "running" && progress.is_some_and(|t| now() - t >= stall as i64) {
                 "stalled"
             } else {
                 &state
@@ -87,7 +109,7 @@ impl Db {
                 "last_progress_at":progress,"last_result":last,"seconds_since_progress":progress.map(|t|(now()-t).max(0)),
                 "blocked_by":row.get::<Option<String>,_>("blocker"),"blocks":blocks,"next":next(state),
                 "revision":row.get::<String,_>("revision"),"base":row.get::<String,_>("base"),
-                "snapshot":row.get::<Option<String>,_>("snapshot"),"review_head":head,
+                "snapshot":snapshot,"review_head":head,
             }));
         }
         Ok(Value::Array(issues))

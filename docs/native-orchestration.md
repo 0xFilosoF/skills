@@ -96,6 +96,10 @@ At `human_review`, copy the approved `base` and `review_head` from
 and run project CI. The candidate ref under `refs/ryvz/candidates/` merely
 keeps a local object reachable. Check the current authorization in `work show`
 before using a commit. A later assignment or policy may revoke it.
+While the tracker or trusted base is unavailable, `awaiting_refresh` hides
+the snapshot and review head. A successful poll can restore an unchanged
+handoff without starting new workers. A dry run compares saved handoffs
+with the current assignment and base without changing the saved record.
 Stop the foreground service with Ctrl-C or SIGTERM. Keep the demo directory
 if you want to test restart. Its plaintext state includes private Flow values.
 
@@ -188,7 +192,8 @@ Start with an empty JSON object. Use `serve --dry-run` to find the
 organization and issue ID. Add the intended owner and route with an empty
 revision. Preview again, independently review the issue title, description,
 route and any explicit feedback, then copy the matching revision digest.
-A title, description, route or feedback change requires review again.
+A change to the ticket identifier, owner, title, description, route or
+feedback requires review again.
 
 ```json
 {"ORGANIZATION-UUID/ISSUE-UUID":{"owner":"Web","route":"chart","revision":"sha256:REVIEWED_DIGEST"}}

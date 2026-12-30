@@ -8,7 +8,7 @@ use {
         db::Db,
         job::{self, Event, ResultKind},
         now, operator,
-        tracker::Issue,
+        tracker::{Intake, Issue},
         workspace::{self, Project},
     },
     anyhow::{Context, Result, ensure},
@@ -48,8 +48,7 @@ struct Supervisor {
     config: Arc<Config>,
     tx: mpsc::Sender<Message>,
     active: BTreeMap<String, Live>,
-    online: bool,
-    eligible: std::collections::BTreeSet<String>,
+    intake: Intake,
 }
 
 async fn refresh(config: Arc<Config>) -> Result<(String, Vec<Issue>)> {
@@ -67,8 +66,7 @@ pub(super) async fn run(config: Arc<Config>, db: Db, listener: UnixListener) -> 
         db,
         tx: tx.clone(),
         active: BTreeMap::new(),
-        online: false,
-        eligible: Default::default(),
+        intake: Intake::default(),
     };
     let mut term = signal(SignalKind::terminate())?;
     let mut interrupt = signal(SignalKind::interrupt())?;
@@ -140,8 +138,7 @@ pub(super) async fn run(config: Arc<Config>, db: Db, listener: UnixListener) -> 
 
 impl Supervisor {
     async fn suspend(&mut self, state: &'static str) -> Result<()> {
-        self.online = false;
-        self.eligible.clear();
+        self.intake = Intake::default();
         for key in self.active.keys().cloned().collect::<Vec<_>>() {
             self.stop(&key, state).await?;
         }
@@ -183,8 +180,7 @@ impl Supervisor {
 
     async fn reconcile(&mut self, base: &str, issues: Vec<Issue>) -> Result<()> {
         self.db.recover(false).await?;
-        self.online = true;
-        self.eligible.clear();
+        self.intake = Intake::new(&self.config, base, &issues)?;
         let latest: BTreeMap<_, _> = issues.iter().map(|issue| (issue.key(), issue)).collect();
         for key in self.active.keys().cloned().collect::<Vec<_>>() {
             let live = &self.active[&key];
@@ -201,9 +197,6 @@ impl Supervisor {
         for issue in &issues {
             let key = issue.key();
             let excluded = self.config.exclusion(issue);
-            if excluded.is_none() {
-                self.eligible.insert(key.clone());
-            }
             if self.active.contains_key(&key) {
                 continue;
             }
@@ -216,7 +209,7 @@ impl Supervisor {
         }
         for issue in issues {
             let key = issue.key();
-            if !self.eligible.contains(&key) || self.active.contains_key(&key) {
+            if !self.intake.contains(&key) || self.active.contains_key(&key) {
                 continue;
             }
             if let Some(generation) = self.db.claim(&self.config, &issue).await? {
@@ -336,7 +329,7 @@ impl Supervisor {
         }
         match result {
             ResultKind::Review { snapshot, head }
-                if self.online && self.eligible.contains(key) && self.config.confirm().is_ok() =>
+                if self.intake.contains(key) && self.config.confirm().is_ok() =>
             {
                 self.db.review(key, job.generation, &snapshot, &head).await
             }
@@ -359,7 +352,7 @@ impl Supervisor {
         job.last_contact = now();
         if event.event == "request_start" {
             ensure!(
-                self.online && self.eligible.contains(key) && job.approval.is_none(),
+                self.intake.contains(key) && job.approval.is_none(),
                 "grant suspended"
             );
             self.config.confirm()?;
@@ -418,7 +411,7 @@ impl Supervisor {
         use WorkCommand::*;
         let stall = self.config.settings.no_progress_seconds;
         let name = match &command {
-            List { .. } => return self.db.list(None, stall).await,
+            List { .. } => return self.db.list(None, stall, &self.intake).await,
             Show { issue, .. }
             | Events { issue, .. }
             | Pause { issue, .. }
@@ -440,7 +433,9 @@ impl Supervisor {
         }
         match command {
             Events { .. } => return self.db.events(&key, after).await,
-            Show { .. } => return Ok(self.db.list(Some(&name), stall).await?[0].take()),
+            Show { .. } => {
+                return Ok(self.db.list(Some(&name), stall, &self.intake).await?[0].take());
+            }
             Approve { request, .. } => self.approval(&key, actor, &request, true).await?,
             Reject { request, .. } => self.approval(&key, actor, &request, false).await?,
             Pause { ref reason, .. } | Resume { ref reason, .. } | Cancel { ref reason, .. } => {
@@ -454,9 +449,7 @@ impl Supervisor {
                 let action = match command {
                     Resume { .. } => {
                         ensure!(
-                            self.online
-                                && self.eligible.contains(&key)
-                                && !self.active.contains_key(&key),
+                            self.intake.contains(&key) && !self.active.contains_key(&key),
                             "issue is not eligible"
                         );
                         "resume"
@@ -493,10 +486,7 @@ impl Supervisor {
             self.db.reject(key, request, Some(actor)).await?;
             return self.stop(key, "paused").await;
         }
-        ensure!(
-            self.online && self.eligible.contains(key),
-            "issue unavailable"
-        );
+        ensure!(self.intake.contains(key), "issue unavailable");
         self.config.confirm()?;
         let denial = self
             .db
