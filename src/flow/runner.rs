@@ -2,57 +2,16 @@
 
 use {
     super::{LIMIT, Map, Reply, Store, Ticket, read_json},
-    crate::config::Names,
-    anyhow::{Context, Result, bail, ensure},
+    crate::{config::Names, execution::process},
+    anyhow::{Context, Result, ensure},
     serde_json::{Value, json},
-    std::{
-        ffi::OsString,
-        io::Seek,
-        process::Command,
-        sync::mpsc,
-        thread,
-        time::{Duration, Instant},
-    },
+    std::{ffi::OsString, process::Command, sync::mpsc, thread, time::Duration},
 };
 
 fn invoke(command: &[OsString], ticket: &Ticket, timeout: Duration) -> Result<Reply> {
-    // Independent anonymous files avoid pipe deadlocks and keep task data out of argv.
-    let mut input = tempfile::tempfile()?;
-    serde_json::to_writer(&mut input, &ticket.packet)?;
-    input.rewind()?;
-    let mut output = tempfile::tempfile()?;
     let mut adapter = Command::new(&command[0]);
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        adapter.process_group(0);
-    }
-    let mut child = adapter
-        .args(&command[1..])
-        .stdin(input)
-        .stdout(output.try_clone()?)
-        .spawn()
-        .context("starting flow adapter")?;
-    let start = Instant::now();
-    loop {
-        if let Some(status) = child.try_wait()? {
-            ensure!(status.success(), "adapter exited with {status}");
-            break;
-        }
-        if start.elapsed() >= timeout || output.metadata()?.len() > LIMIT {
-            #[cfg(unix)]
-            {
-                use rustix::process::{Pid, Signal, kill_process_group};
-                let _ = kill_process_group(Pid::from_child(&child), Signal::KILL);
-            }
-            let _ = child.kill();
-            child.wait()?;
-            bail!("adapter exceeded its time or output limit");
-        }
-        thread::sleep(Duration::from_millis(20));
-    }
-    output.rewind()?;
-    read_json(output)
+    adapter.args(&command[1..]);
+    read_json(process::invoke(adapter, &ticket.packet, timeout, LIMIT)?)
 }
 
 pub(super) fn run(

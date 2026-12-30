@@ -228,3 +228,22 @@ test('the starter checks an explicit verdict and exports only pinned files into 
   // The old package is still byte-exact. Only the controlling project knows it was superseded.
   assert.equal(JSON.parse(verify()).verified,2)
 }))
+
+test('v1 accepts the recorded 30/14 mismatch when a manual reviewer supplies the predicate', () => temp(root => {
+  exec(root, cli, ['init', '--minimal', '--roles', 'product,marketing,engineering'])
+  writeFileSync(join(root, 'plan.toml'), exec(root, cli, ['flow', 'example']))
+  json(root, 'start', 'legacy', '--plan', 'plan.toml')
+  for (const [task, value] of Object.entries({
+    faq: { text: 'Refunds require 30 days.' },
+    policy: { text: 'Minimum notice for a full refund in days = 14\n' },
+    review: { approved: true },
+  })) {
+    const { receipt } = json(root, 'read', 'legacy', task)
+    exec(root, cli, ['flow', 'submit', 'legacy', task, '--receipt', receipt], { input: JSON.stringify({ value }) })
+  }
+  const { snapshot } = json(root, 'check', 'legacy')
+  const record = json(root, 'check', 'legacy', '--expect', snapshot, '--export', 'ready')
+  const result = exec(join(root, 'ready'), cli, ['flow', 'verify', '--expect', snapshot], { input: JSON.stringify(record) })
+  assert.equal(JSON.parse(result).verified, 2)
+  assert.match(readFileSync(join(root, 'ready/help/refunds.md'), 'utf8'), /30 days/)
+}))

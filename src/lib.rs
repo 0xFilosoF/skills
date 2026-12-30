@@ -7,6 +7,7 @@
 mod cli;
 mod config;
 mod context;
+mod execution;
 mod flow;
 mod hash;
 mod hooks;
