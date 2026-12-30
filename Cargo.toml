@@ -39,3 +39,7 @@ toml = "1.2.3"
 [profile.release]
 lto = true
 codegen-units = 1
+
+# Debug builds also recheck full interpreter binaries at the acceptance boundary.
+[profile.dev.package.sha2]
+opt-level = 3

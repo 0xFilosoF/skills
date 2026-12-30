@@ -1,5 +1,6 @@
 //! Local, resumable handoffs between independent processes in one locked project.
 
+mod checker;
 mod input;
 mod plan;
 mod receipt;
@@ -19,7 +20,7 @@ use {
     serde::Serialize,
     serde_json::{Value, json},
     state::{Outcome, Reply, State, Status, Ticket, View},
-    std::{collections::BTreeMap, io, time::Duration},
+    std::{collections::BTreeMap, io},
     store::Store,
 };
 
@@ -44,17 +45,21 @@ pub(crate) fn run(command: Flow) -> Result<()> {
         ))?),
         Flow::Validate { plan } => {
             let raw = plan_file(&plan)?;
-            let mut report = State::new(input::plan(&raw)?).validate()?;
+            let mut report = State::new(&raw)?.validate()?;
             report["plan_digest"] = json!(crate::hash::hash_bytes(raw.as_bytes()));
             print(report)
         }
         Flow::Start { name, plan } => {
-            let plan = input::plan(&plan_file(&plan)?)?;
-            ensure!(
-                plan.version == 1,
-                "version 2 is available for validation only"
-            );
-            print(Store::new(name).start(plan)?)
+            print(Store::new(name).start(State::new(&plan_file(&plan)?)?)?)
+        }
+        Flow::Report { name } => print(Store::new(name).read(State::report)?),
+        Flow::Retry {
+            name,
+            task,
+            revision,
+            reason,
+        } => {
+            print(Store::new(name).write(|state, view| state.retry(view, &task, revision, reason))?)
         }
         Flow::Status { name } => {
             let status =
@@ -65,8 +70,12 @@ pub(crate) fn run(command: Flow) -> Result<()> {
             name,
             expect,
             export,
+            require_plan,
         } => {
             let accepted = Store::new(name).read(|state, view| {
+                if let Some(file) = require_plan {
+                    state.require_plan(&plan_file(&file)?)?;
+                }
                 let accepted = view
                     .receipt
                     .as_ref()
@@ -129,18 +138,6 @@ pub(crate) fn run(command: Flow) -> Result<()> {
             );
             Ok(())
         }
-        Flow::Run {
-            name,
-            jobs,
-            attempts,
-            timeout,
-            command,
-        } => print(runner::run(
-            &Store::new(name),
-            usize::from(jobs),
-            attempts,
-            Duration::from_secs(timeout.into()),
-            &command,
-        )?),
+        Flow::Run(args) => print(runner::run(args)?),
     }
 }

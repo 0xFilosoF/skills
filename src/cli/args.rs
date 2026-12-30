@@ -133,10 +133,29 @@ pub(crate) enum Flow {
         #[arg(value_parser = id)]
         name: String,
     },
+    /// Show case evidence, holds and repair counts without candidate text (v2).
+    Report {
+        #[arg(value_parser = id)]
+        name: String,
+    },
+    /// Grant one extra correction against the current repair hold (v2).
+    Retry {
+        #[arg(value_parser = id)]
+        name: String,
+        #[arg(value_parser = id)]
+        task: String,
+        #[arg(long)]
+        revision: u64,
+        #[arg(long)]
+        reason: String,
+    },
     /// Require every task to be current and optionally match an earlier acceptance snapshot.
     Check {
         #[arg(value_parser = id)]
         name: String,
+        /// Require a v2 flow started with exactly these reviewed plan bytes.
+        #[arg(long, value_name = "FILE")]
+        require_plan: Option<String>,
         /// Refuse a different revision even if all tasks are current again.
         #[arg(long)]
         expect: Option<String>,
@@ -193,22 +212,39 @@ Use the fields in the packet's artifacts and accept maps. A stale result is reje
         receipt: String,
     },
     /// Run a trusted adapter for ready tasks. Pass the executable after --.
-    Run {
-        #[arg(value_parser = id)]
-        name: String,
-        /// Maximum concurrent adapter processes.
-        #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u8).range(1..=32))]
-        jobs: u8,
-        /// Maximum dispatches per task in this invocation, including revisions.
-        #[arg(long, default_value_t = 3, value_parser = clap::value_parser!(u8).range(1..=32))]
-        attempts: u8,
-        /// Time limit in seconds for each invocation of the adapter.
-        #[arg(long, default_value_t = 600, value_parser = clap::value_parser!(u32).range(1..=86400))]
-        timeout: u32,
-        /// Trusted program and fixed arguments. Reads one packet and writes one reply.
-        #[arg(last = true, required = true, num_args = 1..)]
-        command: Vec<std::ffi::OsString>,
-    },
+    Run(Run),
+}
+
+#[derive(Args)]
+pub(crate) struct Run {
+    #[arg(value_parser = id)]
+    pub name: String,
+    /// Maximum concurrent adapter processes.
+    #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u8).range(1..=32))]
+    pub jobs: u8,
+    /// Maximum dispatches per task in this invocation, including revisions.
+    #[arg(long, default_value_t = 3, value_parser = clap::value_parser!(u8).range(1..=32))]
+    pub attempts: u8,
+    /// Time limit in seconds for each invocation of the adapter.
+    #[arg(long, default_value_t = 600, value_parser = clap::value_parser!(u32).range(1..=86400))]
+    pub timeout: u32,
+    /// Trusted test executable, required on every v2 run.
+    #[arg(long, value_name = "PROGRAM")]
+    pub checker: Option<std::path::PathBuf>,
+    /// Literal argument to the checker. Repeat in order.
+    #[arg(
+        long,
+        requires = "checker",
+        value_name = "ARG",
+        allow_hyphen_values = true
+    )]
+    pub checker_arg: Vec<String>,
+    /// Run only ready checks and hand pending work back to manual authors.
+    #[arg(long, requires = "checker", conflicts_with = "command")]
+    pub checks_only: bool,
+    /// Trusted program and fixed arguments. Reads one packet and writes one reply.
+    #[arg(last = true, required_unless_present = "checks_only", num_args = 1..)]
+    pub command: Vec<std::ffi::OsString>,
 }
 
 #[derive(Args)]

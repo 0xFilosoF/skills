@@ -1,7 +1,7 @@
 //! Lock a stable sidecar. Replacing the data file must never replace the lock inode.
 
 use {
-    super::{Plan, State, View},
+    super::{State, View},
     crate::{hash, source},
     anyhow::{Context, Result, ensure},
     std::{
@@ -82,9 +82,8 @@ impl Store {
         Some((file.modified().ok()?, file.len()))
     }
 
-    pub fn start(&self, plan: Plan) -> Result<super::Status> {
+    pub fn start(&self, mut state: State) -> Result<super::Status> {
         // Check the whole plan before creating any local state.
-        let mut state = State::new(plan);
         let initial = state.view()?.status;
         directory(Path::new(".ryvz"))?;
         let root = Path::new(".ryvz/flows");
@@ -180,6 +179,41 @@ impl Store {
             .context("saving flow state")?;
         #[cfg(unix)]
         File::open(&self.dir)?.sync_all()?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Seek;
+
+    #[test]
+    fn failed_replacement_preserves_the_original_state() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let store = Store {
+            name: "test".into(),
+            dir: dir.path().to_owned(),
+        };
+        let mut state = State::new(include_str!("../../examples/flow/checked/faq.toml"))?;
+        store.save(NamedTempFile::new_in(&store.dir)?, &state)?;
+        let path = store.dir.join("state.json");
+        let before = fs::read(&path)?;
+        state.set("days", 1, serde_json::json!(30))?;
+        let mut temp = NamedTempFile::new_in(&store.dir)?;
+        // A lost temporary inode simulates interruption after writing and before rename.
+        temp.write_all(b"partial")?;
+        temp.rewind()?;
+        #[cfg(unix)]
+        {
+            fs::remove_file(temp.path())?;
+            assert!(store.save(temp, &state).is_err());
+        }
+        #[cfg(not(unix))]
+        drop(temp);
+        assert_eq!(before, fs::read(&path)?);
+        let mut original: State = serde_json::from_slice(&before)?;
+        assert_eq!(original.set("days", 1, serde_json::json!(14))?, 1);
         Ok(())
     }
 }

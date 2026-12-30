@@ -1,27 +1,70 @@
-//! Run one explicitly supplied program per ready task. No commands come from plans or replies.
+//! One ready set and one optimistic commit path. The host chooses both executables.
 
 use {
-    super::{LIMIT, Map, Reply, Store, Ticket, read_json},
-    crate::{config::Names, execution::process},
+    super::{
+        LIMIT, Map, Reply, Store, Ticket,
+        checker::{Binding, Checked},
+        read_json,
+    },
+    crate::{cli::Run, config::Names, execution::process},
     anyhow::{Context, Result, ensure},
     serde_json::{Value, json},
     std::{ffi::OsString, process::Command, sync::mpsc, thread, time::Duration},
 };
 
-fn invoke(command: &[OsString], ticket: &Ticket, timeout: Duration) -> Result<Reply> {
-    let mut adapter = Command::new(&command[0]);
-    adapter.args(&command[1..]);
-    read_json(process::invoke(adapter, &ticket.packet, timeout, LIMIT)?)
+enum Response {
+    Worker(Reply),
+    Checker(Checked),
 }
 
-pub(super) fn run(
-    store: &Store,
-    jobs: usize,
-    attempts: u8,
+struct Programs {
+    worker: Vec<OsString>,
+    checker: Option<Binding>,
     timeout: Duration,
-    command: &[OsString],
-) -> Result<Value> {
+}
+
+impl Programs {
+    fn invoke(&self, ticket: &Ticket) -> Result<Response> {
+        let adapter = if ticket.check {
+            self.checker
+                .as_ref()
+                .context("v2 runs require --checker")?
+                .command()
+        } else {
+            let mut adapter = Command::new(self.worker.first().context("missing worker command")?);
+            adapter.args(&self.worker[1..]);
+            adapter
+        };
+        let output = process::invoke(adapter, &ticket.packet, self.timeout, LIMIT)?;
+        if ticket.check {
+            read_json(output).map(Response::Checker)
+        } else {
+            read_json(output).map(Response::Worker)
+        }
+    }
+}
+
+pub(super) fn run(args: Run) -> Result<Value> {
+    let store = Store::new(args.name);
     let _dispatcher = store.dispatcher()?;
+    let jobs = usize::from(args.jobs);
+    let attempts = args.attempts;
+    let checker = if let Some(program) = args.checker {
+        let binding = Binding::resolve(&program, args.checker_arg)?;
+        store.write(|state, _| state.bind(&binding))?;
+        Some(binding)
+    } else {
+        store.read(|_, view| {
+            ensure!(view.status.progress.is_none(), "v2 runs require --checker");
+            Ok(())
+        })?;
+        None
+    };
+    let programs = Programs {
+        worker: args.command,
+        checker,
+        timeout: Duration::from_secs(args.timeout.into()),
+    };
     let mut active = Names::new();
     let mut counts = Map::<u8>::new();
     let mut events = Vec::new();
@@ -37,6 +80,7 @@ pub(super) fn run(
                         .status
                         .ready
                         .difference(&active)
+                        .filter(|id| !args.checks_only || state.is_check(id))
                         .take(jobs - active.len())
                     {
                         ensure!(
@@ -45,21 +89,28 @@ pub(super) fn run(
                         );
                         tickets.push(state.read(view, &store.name, id)?);
                     }
+                    if active.is_empty() && tickets.is_empty() {
+                        ensure!(
+                            view.status.progress.as_ref().is_none_or(|p| p.held.is_empty()),
+                            "flow held. Inspect flow status for the required decision or repair override"
+                        );
+                        ensure!(args.checks_only || view.status.snapshot.is_some(), "no ready tasks in incomplete flow");
+                    }
                     Ok((tickets, view.status.snapshot.clone()))
                 });
                 match next {
                     Ok((tickets, snapshot)) => {
                         if active.is_empty() && tickets.is_empty() {
-                            ensure!(snapshot.is_some(), "no ready tasks in incomplete flow");
                             return Ok(json!({"snapshot": snapshot, "events":events}));
                         }
                         for ticket in tickets {
                             active.insert(ticket.task.clone());
                             *counts.entry(ticket.task.clone()).or_default() += 1;
                             let send = tx.clone();
+                            let programs = &programs;
                             scope.spawn(move || {
-                                let reply = invoke(command, &ticket, timeout);
-                                let _ = send.send((ticket.task, ticket.receipt, reply));
+                                let reply = programs.invoke(&ticket);
+                                let _ = send.send((ticket, reply));
                             });
                         }
                     }
@@ -72,7 +123,7 @@ pub(super) fn run(
             }
             // A writer can amend a contract while every active author is still
             // working. Use spare capacity for newly unblocked work immediately.
-            let (key, receipt, reply) = loop {
+            let (ticket, reply) = loop {
                 if active.len() == jobs || failure.is_some() {
                     break rx.recv()?;
                 }
@@ -86,12 +137,17 @@ pub(super) fn run(
                     Err(e) => return Err(e.into()),
                 }
             };
-            active.remove(&key);
-            let outcome = reply
-                .and_then(|r| store.write(|state, view| state.submit(view, &key, &receipt, r)));
+            let key = &ticket.task;
+            active.remove(key);
+            let outcome = reply.and_then(|r| {
+                store.write(|state, view| match r {
+                    Response::Worker(reply) => state.submit(view, key, &ticket.receipt, reply),
+                    Response::Checker(reply) => state.checked(view, &ticket, reply),
+                })
+            });
             match outcome {
                 Ok(outcome) => {
-                    events.push(json!({"task":key, "attempt":counts[&key], "outcome":outcome}))
+                    events.push(json!({"task":key, "attempt":counts[key], "outcome":outcome}))
                 }
                 Err(e) => {
                     failure.get_or_insert_with(|| e.context(format!("task {key}")));

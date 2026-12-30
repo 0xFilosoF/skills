@@ -3,7 +3,7 @@
 mod args;
 mod tools;
 
-pub(crate) use args::{Context, FileScope, Flow, Prompt, Selection};
+pub(crate) use args::{Context, FileScope, Flow, Prompt, Run, Selection};
 use {
     crate::{
         config::{self, Role},
