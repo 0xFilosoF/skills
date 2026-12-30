@@ -53,8 +53,14 @@ pub(crate) fn run(command: Flow) -> Result<()> {
             report["plan_digest"] = json!(crate::hash::hash_bytes(raw.as_bytes()));
             print(report)
         }
-        Flow::Start { name, plan } => {
-            print(Store::new(name).start(State::new(&plan_file(&plan)?)?)?)
+        Flow::Start {
+            name,
+            plan,
+            routing,
+        } => {
+            let mut state = State::new(&plan_file(&plan)?)?;
+            state.route = routing.selection();
+            print(Store::new(name).start(state)?)
         }
         Flow::Report { name } => print(Store::new(name).read(State::report)?),
         Flow::Retry {

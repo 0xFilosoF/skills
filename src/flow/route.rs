@@ -8,7 +8,7 @@ use {
         workspace::Workspace,
     },
     anyhow::{Context, Result, ensure},
-    std::path::Path,
+    std::path::{Path, PathBuf},
 };
 
 pub(super) fn resolve(
@@ -16,7 +16,7 @@ pub(super) fn resolve(
     workspace: &Workspace,
     selection: &Selection,
     digest: Option<&str>,
-) -> Result<Map<Profile>> {
+) -> Result<(Map<Profile>, Option<PathBuf>)> {
     let file = &selection.config;
     ensure!(
         file.is_absolute()
@@ -99,5 +99,5 @@ pub(super) fn resolve(
         }
         profiles.insert(id.clone(), profile);
     }
-    Ok(profiles)
+    Ok((profiles, host.project.knowledge_root))
 }

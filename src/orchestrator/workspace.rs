@@ -207,7 +207,17 @@ pub(super) fn prepare(config: &Config, issue: &Issue, sha: &str) -> Result<Proje
         json(
             config,
             &root,
-            &["flow", "start", "delivery", "--plan", &route.plan],
+            &[
+                "flow",
+                "start",
+                "delivery",
+                "--plan",
+                &route.plan,
+                "--config",
+                config.file.to_str().context("non-UTF8 host path")?,
+                "--route",
+                &issue.route,
+            ],
         )?;
     }
     let report = route.input.as_deref().unwrap_or("report");

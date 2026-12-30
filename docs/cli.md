@@ -170,10 +170,14 @@ all platforms. Schema 3 enables extra project rules and role driver IDs.
 The CLI never upgrades your manifest automatically.
 
 Use `flow validate --plan FILE --config /absolute/host.toml --route ID`
-to inspect the selected drivers, then supply the same pair on `flow run`
-in place of `-- WORKER`. A v2 run still needs the checker. A schema 3
-dispatcher requires isolation. A schema 2 explicit command runs with the
-operator's permissions. Do not pass an untrusted executable to it.
+to inspect the selected drivers. Supply the same pair on `flow start`
+to bind the route before the first read, or bind it on the first configured
+`flow run`. Repeat the pair on every run in place of `-- WORKER`.
+The configured `project.knowledge_root` takes precedence over
+`RYVZ_OPENCTX_ROOT` when resolving Flow evidence. A v2 run still needs
+the checker. A schema 3 dispatcher requires isolation. A schema 2 explicit
+command runs with the operator's permissions. Do not pass an untrusted
+executable to it.
 
 `serve` and `work` require a Linux build with `--features orchestrator`.
 No service starts during project setup, prompt preparation or local dispatch.

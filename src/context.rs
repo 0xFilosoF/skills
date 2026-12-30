@@ -39,9 +39,10 @@ fn config(root: &Path) -> Result<&'static str> {
     Ok(file)
 }
 
-fn command(query: Context) -> Result<(Command, tempfile::TempDir)> {
-    let root = env::var_os("RYVZ_OPENCTX_ROOT")
-        .map(PathBuf::from)
+fn command(query: Context, configured_root: Option<&Path>) -> Result<(Command, tempfile::TempDir)> {
+    let root = configured_root
+        .map(Path::to_owned)
+        .or_else(|| env::var_os("RYVZ_OPENCTX_ROOT").map(PathBuf::from))
         .unwrap_or(env::current_dir()?);
     let config = config(&root)?;
     let snapshot = snapshot::stage(&root, config)?;
@@ -126,7 +127,7 @@ pub(crate) fn run(query: Context) -> Result<()> {
             policy.require(crate::rules::Action::Read, file)?;
         }
     }
-    let (mut child, _snapshot) = command(query)?;
+    let (mut child, _snapshot) = command(query, None)?;
     let status = child.status().context(SETUP)?;
     ensure!(
         status.success(),
@@ -138,13 +139,17 @@ pub(crate) fn run(query: Context) -> Result<()> {
 /// Called only for a checked project with openctx enabled and explicit paths.
 /// Keep the user's prompt out of the child process. Do not emit partial handoffs.
 pub(crate) fn evidence(scope: FileScope) -> Result<String> {
-    pack(scope, None, "md")
+    pack(scope, None, "md", None)
 }
 
 /// Keep all delivered evidence and trust decisions. The query timestamp alone
 /// changes on every call, even when the reviewed records are identical.
-pub(crate) fn packet(scope: FileScope, role: Option<String>) -> Result<serde_json::Value> {
-    let mut packet: serde_json::Value = serde_json::from_str(&pack(scope, role, "json")?)?;
+pub(crate) fn packet(
+    scope: FileScope,
+    role: Option<String>,
+    root: Option<&Path>,
+) -> Result<serde_json::Value> {
+    let mut packet: serde_json::Value = serde_json::from_str(&pack(scope, role, "json", root)?)?;
     ensure!(
         packet["schema"] == "packet.v1"
             && packet["outcome"] == "ok"
@@ -161,16 +166,24 @@ pub(crate) fn packet(scope: FileScope, role: Option<String>) -> Result<serde_jso
     Ok(packet)
 }
 
-fn pack(scope: FileScope, role: Option<String>, format: &str) -> Result<String> {
-    let (mut child, _snapshot) = command(Context::Pack {
-        scope,
-        role,
-        task: None,
-        task_file: None,
-        require: vec![],
-        explain: true,
-        format: format.into(),
-    })?;
+fn pack(
+    scope: FileScope,
+    role: Option<String>,
+    format: &str,
+    root: Option<&Path>,
+) -> Result<String> {
+    let (mut child, _snapshot) = command(
+        Context::Pack {
+            scope,
+            role,
+            task: None,
+            task_file: None,
+            require: vec![],
+            explain: true,
+            format: format.into(),
+        },
+        root,
+    )?;
     let output = child.stderr(Stdio::inherit()).output().context(SETUP)?;
     ensure!(
         output.status.success(),

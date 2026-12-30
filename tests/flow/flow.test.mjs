@@ -187,6 +187,48 @@ test('openctx time alone preserves approval, revised evidence reopens work and d
     assert.throws(() => json(project,'check','launch'),/openctx/)
   }))
 
+test('a configured local flow uses the host knowledge root throughout validation and reads',
+  { skip: !process.env.RYVZ_TEST_CONTEXT }, () => temp(root => {
+    const project = join(root, 'project')
+    const knowledge = join(root, 'reviewed')
+    cpSync(fixture, project, { recursive: true })
+    cpSync(join(fixture, 'docs'), join(knowledge, 'docs'), { recursive: true })
+    cpSync(join(import.meta.dirname, '../pdf/config.toml'), join(knowledge, 'openctx.toml'))
+    exec(project, cli, ['init', '--minimal', '--roles', 'engineering', '--openctx'])
+    writeFileSync(join(project, 'plan.toml'), `version = 1
+goal = "Read the reviewed terms."
+[tasks.code]
+role = "engineering"
+skills = ["evidence-driven-engineering"]
+instruction = "List boundaries."
+paths = ["src/export.mjs"]
+expect_policy = ["team-exports"]
+`)
+    const config = join(root, 'local.toml')
+    const adapter = join(root, 'unused')
+    writeFileSync(adapter, '#!/bin/sh\nexit 1\n', { mode: 0o700 })
+    const digest = createHash('sha256').update(readFileSync(adapter)).digest('hex')
+    writeFileSync(config, `schema = 1
+[project]
+knowledge_root = ${JSON.stringify(knowledge)}
+adapter = ${JSON.stringify(adapter)}
+adapter_sha256 = "sha256:${digest}"
+[routes.local]
+plan = "plan.toml"
+`)
+    const env = { ...process.env, RYVZ_OPENCTX_ROOT: join(root, 'unrelated') }
+    const flow = (...args) => JSON.parse(exec(project, cli, ['flow', ...args], { env }))
+    const flags = ['--plan', 'plan.toml', '--config', config, '--route', 'local']
+    assert.deepEqual(flow('validate', ...flags).ready, ['code'])
+    assert.deepEqual(flow('start', 'terms', ...flags).ready, ['code'])
+    const task = flow('read', 'terms', 'code')
+    assert.equal(task.evidence.outcome, 'ok')
+    assert.ok(task.evidence.items.length)
+    const policy = join(knowledge, 'docs/product/exports.md')
+    writeFileSync(policy, readFileSync(policy, 'utf8').replace('type: Term', 'type: Term\nstatus: draft'))
+    assert.throws(() => flow('status', 'terms'), /openctx/)
+  }))
+
 test('the starter checks an explicit verdict and exports only pinned files into a new directory', () => temp(root => {
   exec(root,cli,['init','--minimal','--roles','product,marketing,engineering'])
   const plan = exec(root,cli,['flow','example'])

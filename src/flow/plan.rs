@@ -13,7 +13,7 @@ use {
     anyhow::{Context, Result, ensure},
     serde::{Deserialize, Serialize},
     serde_json::{Value, json},
-    std::collections::BTreeMap,
+    std::{collections::BTreeMap, path::PathBuf},
 };
 
 #[derive(Serialize, Deserialize)]
@@ -306,9 +306,17 @@ pub(super) struct Sources {
     files: Map<String>,
     skills: Names,
     packets: BTreeMap<EvidenceScope, Value>,
+    knowledge_root: Option<PathBuf>,
 }
 
 impl Sources {
+    pub fn new(knowledge_root: Option<PathBuf>) -> Self {
+        Self {
+            knowledge_root,
+            ..Self::default()
+        }
+    }
+
     fn watch(&mut self, file: &str, basis: &mut Map<String>) -> Result<()> {
         ensure!(!internal(file), "cannot watch flow state");
         if !self.files.contains_key(file) {
@@ -435,7 +443,11 @@ impl Task {
                         expect_policy: self.expect_policy.clone(),
                     };
                     entry
-                        .insert(context::packet(scope, self.role.clone())?)
+                        .insert(context::packet(
+                            scope,
+                            self.role.clone(),
+                            sources.knowledge_root.as_deref(),
+                        )?)
                         .clone()
                 }
             };

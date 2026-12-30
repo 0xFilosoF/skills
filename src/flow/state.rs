@@ -180,7 +180,7 @@ impl State {
             "invalid flow inputs"
         );
         let protected = matches!(&workspace, Workspace::Project { schema: 3, .. });
-        let profiles = if let Some(selected) = &self.route {
+        let (profiles, knowledge_root) = if let Some(selected) = &self.route {
             super::route::resolve(
                 &self.plan,
                 &workspace,
@@ -188,7 +188,7 @@ impl State {
                 self.quality.as_ref().map(|q| q.plan_digest.as_str()),
             )?
         } else {
-            Map::new()
+            (Map::new(), None)
         };
         let mut status = Status {
             inputs: self.versions.clone(),
@@ -201,7 +201,7 @@ impl State {
         };
         let mut ready = Map::new();
         let mut skills = Map::new();
-        let mut sources = Sources::default();
+        let mut sources = Sources::new(knowledge_root);
         for key in self.plan.order()? {
             let mut material = self
                 .plan

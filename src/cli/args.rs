@@ -231,6 +231,8 @@ pub(crate) enum Flow {
         name: String,
         #[arg(long)]
         plan: String,
+        #[command(flatten)]
+        routing: Routing,
     },
     /// List current revisions, tasks ready to run and unresolved dependencies.
     Status {

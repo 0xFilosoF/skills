@@ -50,7 +50,7 @@ For the demo use the v2 route already prepared above. No tracker credentials,
 database or service are involved.
 
 ```sh
-ryvz flow start delivery --plan plans/chart-checked.toml
+ryvz flow start delivery --plan plans/chart-checked.toml --config "$cfg" --route chart
 ryvz flow run delivery --jobs 2 --config "$cfg" --route chart \
   --checker /usr/bin/python3 --checker-arg qa/chart.py
 ryvz flow report delivery
@@ -63,6 +63,12 @@ require rejecting the old subscription, rejecting the wrong token and
 accepting the current subscription. Expect one rules lookup, one
 reproduction, two code calls, two QA calls and one review. Repeating
 `flow run` without changes reuses the result.
+
+Binding the route on `start` makes the same host settings apply to every
+subsequent read and prevents manual submissions. When a project enables
+OpenCtx, a host `project.knowledge_root` selects the reviewed workspace
+even if the local shell points at a different one. Keep that setting
+absent for a workspace in the application checkout.
 
 ### Run the service
 
