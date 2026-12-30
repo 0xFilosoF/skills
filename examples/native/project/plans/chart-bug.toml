@@ -1,0 +1,44 @@
+version = 1
+goal = "Prepare a reviewed correction for stale chart events."
+
+[inputs]
+report = "Reject an old A tick after A to B to A."
+review-feedback = ""
+
+[tasks.rules]
+role = "context"
+skills = ["context-terms"]
+docs = ["rule.md"]
+instruction = "Extract the active subscription rule from the reviewed record."
+
+[tasks.repro]
+role = "engineering"
+skills = ["evidence-driven-engineering"]
+needs = ["report"]
+watch = ["src/chart/accept.mjs"]
+paths = ["src/chart/accept.mjs"]
+instruction = "Prove the reported failure on the baseline."
+accept = { reproduced = true }
+
+[tasks.code]
+role = "engineering"
+skills = ["evidence-driven-engineering"]
+needs = ["report", "review-feedback", "rules", "repro"]
+watch = ["src/chart/accept.mjs"]
+paths = ["src/chart/accept.mjs"]
+instruction = "Propose a replacement module and address any correction."
+artifacts = { source = "src/chart/accept.mjs" }
+
+[tasks.qa]
+role = "guided-implementation"
+bundles = ["delivery"]
+needs = ["code", "rules", "repro"]
+instruction = "Replay a stale generation, a wrong token and a current valid event."
+accept = { passed = true, cases = 3 }
+
+[tasks.review]
+role = "engineering"
+skills = ["code-review"]
+needs = ["code", "qa", "rules"]
+instruction = "Verify that the reviewed bytes match the tested candidate."
+accept = { ready = true }

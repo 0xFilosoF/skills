@@ -1,0 +1,35 @@
+[[pages]]
+id = "support"
+locale = "en"
+path = "support/refunds"
+title = "Refund eligibility"
+audience = "Support"
+question = "How much notice does a customer need to give?"
+owner = "support-team"
+min_trust = "human-reviewed"
+
+[[pages.sections]]
+id = "notice"
+heading = "Minimum notice"
+owner = "generated"
+required = true
+sources = ["local:rules/refunds"]
+required_facts = ["Notice period"]
+
+[[pages]]
+id = "settlement"
+locale = "en"
+path = "operations/refunds"
+title = "Refund records"
+audience = "Box office"
+question = "Where do we record a refund?"
+owner = "operations-team"
+min_trust = "human-reviewed"
+
+[[pages.sections]]
+id = "record"
+heading = "Record the refund"
+owner = "generated"
+required = true
+sources = ["local:rules/refunds"]
+required_facts = ["Record of payment"]

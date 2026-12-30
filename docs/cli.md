@@ -147,6 +147,43 @@ an explicit `--root`. It never searches parent directories for a project.
 Setting `RYVZ_FLOW` to a valid flow ID adds a status command hint to an
 existing hook. It grants no permissions and performs no flow operations.
 
+### Optional checked plans
+
+`ryvz flow example` still prints a v1 plan. To opt in, start a new flow
+from a [reviewed v2 plan](flow.md#require-independent-checks). Keep
+`ryvz.toml` at schema 2 if you need only checked plans.
+
+| Command after `ryvz` | Purpose |
+| --- | --- |
+| `flow validate --plan FILE` | Resolve the graph, owners, skills, evidence and cases before creating state. |
+| `flow run NAME --checker PROGRAM --checker-arg ARG -- WORKER` | Require an explicit checker for each v2 invocation. Repeat the argument option in order. |
+| `flow run NAME --checks-only --checker PROGRAM` | Run ready checks for manual authors. Success can mean that an author must act next. |
+| `flow report NAME` | Read current and previous evidence, holds, returns and revision counters. |
+| `flow retry NAME TASK --revision N --reason TEXT` | Authorize one extra repair for a current hold. |
+| `flow check NAME --require-plan FILE --expect ID --export DIR` | Require exact reviewed v2 plan bytes and a separately pinned snapshot. |
+
+### Optional Linux team mode
+
+See the [host setup and operator commands](native-orchestration.md).
+`rules check` and `rules explain fs.read PATH` work in locked projects on
+all platforms. Schema 3 enables extra project rules and role driver IDs.
+The CLI never upgrades your manifest automatically.
+
+Use `flow validate --plan FILE --config /absolute/host.toml --route ID`
+to inspect the selected drivers. Supply the same pair on `flow start`
+to bind the route before the first read, or bind it on the first configured
+`flow run`. Repeat the pair on every run in place of `-- WORKER`.
+The configured `project.knowledge_root` takes precedence over
+`RYVZ_OPENCTX_ROOT` when resolving Flow evidence. A v2 run still needs
+the checker. A schema 3 dispatcher requires isolation. A schema 2 explicit
+command runs with the operator's permissions. Do not pass an untrusted
+executable to it.
+
+`serve` and `work` require a Linux build with `--features orchestrator`.
+No service starts during project setup, prompt preparation or local dispatch.
+Use `serve --dry-run --config FILE` to preview intake. Use `work list --json`
+or `work show ISSUE --json` to inspect a running service.
+
 ## Review an update
 
 Maintainers edit `ryvz.toml`. Role and bundle definitions are a project
@@ -255,6 +292,12 @@ Install [openctx 0.3.0](https://github.com/0xFilosoF/openctx/releases/tag/v0.3.0
 with `./install.sh openctx`. Check `openctx --version` on PATH. Enable `--openctx`
 at project creation or review a `project.openctx` change with `preview` and
 `lock`. Choosing only the context role makes the instructions available.
+ryvz stages the configured Markdown roots privately before querying
+OpenCtx. Protected names and hidden entries are excluded. Links, special
+files or suspected credentials stop the handoff. Non-Markdown files are
+represented by empty placeholders for link checks. Keep reviewed bundles
+small and dedicated to knowledge.
+
 Use an existing authorized workspace containing `.openctx/config.toml`
 or legacy `openctx.toml`. Keep the configured bundle roots. ryvz neither
 initializes a workspace nor moves existing records. It checks the project

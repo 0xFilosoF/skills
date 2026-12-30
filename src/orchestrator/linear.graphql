@@ -1,0 +1,21 @@
+query Queue($slug: String!, $after: String) {
+  organization { id }
+  projects(filter: { slugId: { eq: $slug } }, first: 2) {
+    nodes {
+      issues(first: 50, after: $after) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          id identifier title description priority createdAt
+          state { name }
+          assignee { id }
+          labels(first: 50) { pageInfo { hasNextPage } nodes { name } }
+          attachments(first: 50) { pageInfo { hasNextPage } nodes { url } }
+          inverseRelations(first: 50) {
+            pageInfo { hasNextPage }
+            nodes { type issue { identifier state { type } } }
+          }
+        }
+      }
+    }
+  }
+}

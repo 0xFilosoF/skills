@@ -187,6 +187,48 @@ test('openctx time alone preserves approval, revised evidence reopens work and d
     assert.throws(() => json(project,'check','launch'),/openctx/)
   }))
 
+test('a configured local flow uses the host knowledge root throughout validation and reads',
+  { skip: !process.env.RYVZ_TEST_CONTEXT }, () => temp(root => {
+    const project = join(root, 'project')
+    const knowledge = join(root, 'reviewed')
+    cpSync(fixture, project, { recursive: true })
+    cpSync(join(fixture, 'docs'), join(knowledge, 'docs'), { recursive: true })
+    cpSync(join(import.meta.dirname, '../pdf/config.toml'), join(knowledge, 'openctx.toml'))
+    exec(project, cli, ['init', '--minimal', '--roles', 'engineering', '--openctx'])
+    writeFileSync(join(project, 'plan.toml'), `version = 1
+goal = "Read the reviewed terms."
+[tasks.code]
+role = "engineering"
+skills = ["evidence-driven-engineering"]
+instruction = "List boundaries."
+paths = ["src/export.mjs"]
+expect_policy = ["team-exports"]
+`)
+    const config = join(root, 'local.toml')
+    const adapter = join(root, 'unused')
+    writeFileSync(adapter, '#!/bin/sh\nexit 1\n', { mode: 0o700 })
+    const digest = createHash('sha256').update(readFileSync(adapter)).digest('hex')
+    writeFileSync(config, `schema = 1
+[project]
+knowledge_root = ${JSON.stringify(knowledge)}
+adapter = ${JSON.stringify(adapter)}
+adapter_sha256 = "sha256:${digest}"
+[routes.local]
+plan = "plan.toml"
+`)
+    const env = { ...process.env, RYVZ_OPENCTX_ROOT: join(root, 'unrelated') }
+    const flow = (...args) => JSON.parse(exec(project, cli, ['flow', ...args], { env }))
+    const flags = ['--plan', 'plan.toml', '--config', config, '--route', 'local']
+    assert.deepEqual(flow('validate', ...flags).ready, ['code'])
+    assert.deepEqual(flow('start', 'terms', ...flags).ready, ['code'])
+    const task = flow('read', 'terms', 'code')
+    assert.equal(task.evidence.outcome, 'ok')
+    assert.ok(task.evidence.items.length)
+    const policy = join(knowledge, 'docs/product/exports.md')
+    writeFileSync(policy, readFileSync(policy, 'utf8').replace('type: Term', 'type: Term\nstatus: draft'))
+    assert.throws(() => flow('status', 'terms'), /openctx/)
+  }))
+
 test('the starter checks an explicit verdict and exports only pinned files into a new directory', () => temp(root => {
   exec(root,cli,['init','--minimal','--roles','product,marketing,engineering'])
   const plan = exec(root,cli,['flow','example'])
@@ -228,3 +270,60 @@ test('the starter checks an explicit verdict and exports only pinned files into 
   // The old package is still byte-exact. Only the controlling project knows it was superseded.
   assert.equal(JSON.parse(verify()).verified,2)
 }))
+
+test('v1 accepts the recorded 30/14 mismatch when a manual reviewer supplies the predicate', () => temp(root => {
+  exec(root, cli, ['init', '--minimal', '--roles', 'product,marketing,engineering'])
+  writeFileSync(join(root, 'plan.toml'), exec(root, cli, ['flow', 'example']))
+  json(root, 'start', 'legacy', '--plan', 'plan.toml')
+  for (const [task, value] of Object.entries({
+    faq: { text: 'Refunds require 30 days.' },
+    policy: { text: 'Minimum notice for a full refund in days = 14\n' },
+    review: { approved: true },
+  })) {
+    const { receipt } = json(root, 'read', 'legacy', task)
+    exec(root, cli, ['flow', 'submit', 'legacy', task, '--receipt', receipt], { input: JSON.stringify({ value }) })
+  }
+  const { snapshot } = json(root, 'check', 'legacy')
+  const record = json(root, 'check', 'legacy', '--expect', snapshot, '--export', 'ready')
+  const result = exec(join(root, 'ready'), cli, ['flow', 'verify', '--expect', snapshot], { input: JSON.stringify(record) })
+  assert.equal(JSON.parse(result).verified, 2)
+  assert.match(readFileSync(join(root, 'ready/help/refunds.md'), 'utf8'), /30 days/)
+}))
+
+for (const context of [false, true]) {
+  test('Q10 v2 PDF checks every named case on the recorded application' + (context ? ' with OpenCtx' : ''),
+    { skip: context && !process.env.RYVZ_TEST_CONTEXT }, () => temp(root => {
+      const out = join(root, 'checked')
+      const args = [join(import.meta.dirname, 'launch.mjs'), '--offline', out, '--checked']
+      if (context) args.push('--context')
+      exec('.', node, args, { timeout: 90000 })
+      const project = join(out, 'project')
+      const { snapshot, events, recipients, qa } = read(join(out, 'result.json'))
+      assert.deepEqual(recipients, ['A', 'E'])
+      assert.deepEqual(events.filter(e => e.task === 'qa').map(e => e.outcome.status), ['returned', 'published'])
+      assert.deepEqual(events.find(e => e.task === 'qa').outcome.owners, ['code'])
+      assert.equal(Object.keys(qa.cases).length, 16)
+      assert.ok(Object.values(qa.cases).every(status => status === 'pass'))
+      const report = json(project, 'report', 'launch')
+      assert.equal(report.snapshot, snapshot)
+      assert.equal(report.checks.qa.cases['iso-old'], 'code')
+      assert.equal(report.checks.qa.cases.announcement, 'copy')
+      assert.deepEqual(report.checks.qa.evidence.artifacts, read(join(out, 'receipt.json')).files)
+      const check = () => json(project,'check','launch','--require-plan','pdf.toml','--expect',snapshot)
+      assert.equal(check().snapshot, snapshot)
+      if (context) {
+        const source = join(project, 'docs/product/exports.md')
+        const approved = readFileSync(source, 'utf8')
+        writeFileSync(source, approved.replace('type: Term', 'type: Term\nstatus: draft'))
+        assert.throws(check, /openctx/)
+        writeFileSync(source, approved)
+        const config = join(project, '.openctx/config.toml')
+        writeFileSync(config, readFileSync(config,'utf8').replace('team-exports', 'different-policy'))
+        assert.throws(check, /openctx/)
+      } else {
+        writeFileSync(join(project, 'qa/pdf.mjs'), 'console.log(JSON.stringify({ value:{ independentChecks:13 } }))')
+        assert.throws(() => json(project, 'run', 'launch', '--checks-only', '--checker', node, '--checker-arg', 'qa/pdf.mjs'), /JSON/)
+        assert.throws(check, /incomplete/)
+      }
+    }))
+}

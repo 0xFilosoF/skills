@@ -31,6 +31,8 @@ pub(crate) fn locate() -> Result<()> {
 pub(crate) enum Workspace {
     Publisher(Source),
     Project {
+        schema: u32,
+        rules: Option<Box<crate::rules::Rules>>,
         definitions: Definitions,
         project: Project,
         lock: LockFile,
@@ -78,10 +80,24 @@ impl Workspace {
         }
         Ok(Self::Project {
             definitions,
+            schema: project.schema,
+            rules: project.rules,
             project: project.project,
             lock,
             profile,
         })
+    }
+
+    pub fn scope<'a>(
+        &'a self,
+        role: Option<&'a str>,
+        task: Option<&'a str>,
+    ) -> crate::rules::Scope<'a> {
+        let rules = match self {
+            Self::Project { rules, .. } => rules.as_deref(),
+            Self::Publisher(_) => None,
+        };
+        crate::rules::Scope { rules, role, task }
     }
 
     pub fn definitions(&self) -> &Definitions {
@@ -149,6 +165,7 @@ impl Workspace {
     }
 
     pub fn read(&self, id: &str, doc: &str) -> Result<String> {
+        crate::rules::files::require_safe(doc)?;
         ensure!(
             doc.ends_with(".md") && doc.split('/').all(source::segment),
             "expected a relative markdown path"
@@ -157,7 +174,9 @@ impl Workspace {
             .tree(id)?
             .remove(doc)
             .context("missing Markdown document")?;
-        Ok(String::from_utf8(bytes)?)
+        let text = String::from_utf8(bytes)?;
+        crate::rules::files::scan(&text)?;
+        Ok(text)
     }
 
     /// Check every referenced skill before writing the personal profile.

@@ -26,7 +26,9 @@ pub(crate) struct Project {
 /// A team keeps the selected definitions, never the publisher's source mappings.
 #[derive(Debug, Serialize)]
 pub(crate) struct ProjectManifest {
-    schema: u32,
+    pub schema: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rules: Option<Box<crate::rules::Rules>>,
     pub project: Project,
     #[serde(flatten)]
     pub definitions: Definitions,
@@ -43,7 +45,18 @@ impl ProjectManifest {
             .context("run in an application with a [project] table in ryvz.toml")?
             .try_into()
             .context("invalid [project] in ryvz.toml")?;
-        Self::new(project, Definitions::from_table(table)?)
+        let schema = table
+            .remove("schema")
+            .context("missing schema")?
+            .try_into()?;
+        let rules = table
+            .remove("rules")
+            .map(crate::rules::Rules::parse)
+            .transpose()?;
+        let mut manifest = Self::new(project, Definitions::from_table(table)?)?;
+        manifest.schema = schema;
+        manifest.rules = rules.map(Box::new);
+        Ok(manifest)
     }
 
     fn new(project: Project, definitions: Definitions) -> Result<Self> {
@@ -58,6 +71,7 @@ impl ProjectManifest {
         );
         let manifest = Self {
             schema: SCHEMA,
+            rules: None,
             project,
             definitions,
         };

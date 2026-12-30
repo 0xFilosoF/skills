@@ -15,7 +15,11 @@ pub fn hash_bytes(content: &[u8]) -> String {
 /// Read a watched build or source file with constant memory. Limit the read
 /// to the original length so a growing file cannot hold the reader forever.
 pub(crate) fn file(path: &Path) -> Result<String> {
-    let mut file = File::open(path)?;
+    let mut file = if path.is_absolute() {
+        File::open(path)?
+    } else {
+        crate::rules::files::open(path)?
+    };
     let before = file.metadata()?;
     let mut remaining = before.len();
     let mut digest = Sha256::new();
@@ -27,6 +31,14 @@ pub(crate) fn file(path: &Path) -> Result<String> {
         remaining -= n as u64;
     }
     let after = path.symlink_metadata()?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        ensure!(
+            before.dev() == after.dev() && before.ino() == after.ino(),
+            "file changed while reading"
+        );
+    }
     ensure!(
         after.is_file()
             && before.len() == after.len()

@@ -4,6 +4,20 @@
 
 ### Added
 
+- Try [Flow plan v2](docs/flow.md#require-independent-checks) with a host-selected
+  checker, named cases, direct corrections and mandatory final review. Validate
+  plans without starting work, inspect redacted evidence with `flow report`,
+  resolve decision holds, grant one audited repair and pin a reviewed plan for CI.
+- Use optional application schema 3 for project rules and role preferences.
+  Inspect decisions with `rules check` and `rules explain`. Verify and run
+  [isolated Flow JSON adapters](docs/native-orchestration.md) on Linux.
+- Build the optional `orchestrator` feature for the experimental single-host
+  queue. Preview a file or read-only Linear tracker, reserve write scopes,
+  control launches with `work` and prepare a local commit for human review.
+  The service makes no remote writes.
+- Replay a disposable [OpenBoard queue](docs/native-orchestration.md#replay-a-local-openboard-queue)
+  offline or [check internal guides](examples/flow/wiki/README.md) against
+  OpenCtx grants and project wording. Both integrations are optional examples.
 - [Coordinate a change](docs/flow.md) with `ryvz flow`. Read verified
   instructions, update decisions by revision, reject superseded answers
   and return corrections to their owners. A trusted local adapter can run
@@ -17,6 +31,14 @@
   change, rejected drafts and an optional Rift integration check.
 - Compare plain skill links and ryvz in a [PDF delivery trial](docs/pdf-trial.md).
   Reproduce an incorrect quota refusal and its repair offline. Live model runs are optional.
+
+### Compatibility
+
+Keep v1 flows in place. Start a new named flow for v2. Both application
+schemas enforce protected input names, single-link regular files and
+sensitive output checks. Review the [trust boundaries](docs/adr/0005-checked-flows.md)
+before upgrading. The entry skill changed. Check `ryvz preview` before a
+maintainer updates the project lock and shares the matching build.
 
 ## [0.1.1] - 2026-12-29
 

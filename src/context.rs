@@ -1,5 +1,7 @@
 //! Delegate explicit requests to an existing, authorized openctx workspace.
 
+mod snapshot;
+
 use {
     crate::{
         cli::{Context, FileScope},
@@ -16,7 +18,7 @@ use {
 };
 
 // Pin discovery to this root even when it is nested inside another workspace.
-// openctx owns the config format, bundle roots, trust checks and path matching.
+// OpenCtx owns trust checks, path matching and packet construction.
 fn config(root: &Path) -> Result<&'static str> {
     const MANAGED: &str = ".openctx/config.toml";
     const LEGACY: &str = "openctx.toml";
@@ -37,15 +39,22 @@ fn config(root: &Path) -> Result<&'static str> {
     Ok(file)
 }
 
-fn command(query: Context) -> Result<Command> {
-    let root = env::var_os("RYVZ_OPENCTX_ROOT")
-        .map(PathBuf::from)
+fn command(query: Context, configured_root: Option<&Path>) -> Result<(Command, tempfile::TempDir)> {
+    let root = configured_root
+        .map(Path::to_owned)
+        .or_else(|| env::var_os("RYVZ_OPENCTX_ROOT").map(PathBuf::from))
         .unwrap_or(env::current_dir()?);
+    let config = config(&root)?;
+    let snapshot = snapshot::stage(&root, config)?;
     let mut command = Command::new("openctx");
+    command.env_clear();
+    if let Some(path) = env::var_os("PATH") {
+        command.env("PATH", path);
+    }
     command
         .arg("-C")
-        .arg(&root)
-        .args(["--config", config(&root)?]);
+        .arg(snapshot.path())
+        .args(["--config", config]);
     match query {
         Context::Check => command.args(["check", "--strict"]),
         Context::Search { term } if !term.trim().is_empty() => {
@@ -61,6 +70,20 @@ fn command(query: Context) -> Result<Command> {
             explain,
             format,
         } => {
+            if let Some(text) = &task {
+                crate::rules::files::scan(text)?;
+            }
+            if task_file.is_some() {
+                use std::io::{Read, Seek, Write};
+                let mut text = String::new();
+                std::io::stdin().take(65537).read_to_string(&mut text)?;
+                ensure!(text.len() <= 65536, "task exceeds 64 KiB");
+                crate::rules::files::scan(&text)?;
+                let mut data = tempfile::tempfile()?;
+                data.write_all(text.as_bytes())?;
+                data.rewind()?;
+                command.stdin(data);
+            }
             command.args(["pack", "--format", &format]);
             if explain {
                 command.arg("--explain");
@@ -82,7 +105,7 @@ fn command(query: Context) -> Result<Command> {
         }
         _ => bail!("supply a non-empty term or ID"),
     };
-    Ok(command)
+    Ok((command, snapshot))
 }
 
 const SETUP: &str = "cannot run openctx. Check PATH and see `ryvz tools` for setup";
@@ -94,7 +117,18 @@ pub(crate) fn run(query: Context) -> Result<()> {
         manifest.project.openctx,
         "enable project.openctx in ryvz.toml and review ryvz lock first"
     );
-    let status = command(query)?.status().context(SETUP)?;
+    if let Context::Pack { scope, role, .. } = &query {
+        let policy = crate::rules::Scope {
+            rules: manifest.rules.as_deref(),
+            role: role.as_deref(),
+            task: None,
+        };
+        for file in &scope.path {
+            policy.require(crate::rules::Action::Read, file)?;
+        }
+    }
+    let (mut child, _snapshot) = command(query, None)?;
+    let status = child.status().context(SETUP)?;
     ensure!(
         status.success(),
         "openctx failed ({status}). See the diagnostic above"
@@ -105,13 +139,17 @@ pub(crate) fn run(query: Context) -> Result<()> {
 /// Called only for a checked project with openctx enabled and explicit paths.
 /// Keep the user's prompt out of the child process. Do not emit partial handoffs.
 pub(crate) fn evidence(scope: FileScope) -> Result<String> {
-    pack(scope, None, "md")
+    pack(scope, None, "md", None)
 }
 
 /// Keep all delivered evidence and trust decisions. The query timestamp alone
 /// changes on every call, even when the reviewed records are identical.
-pub(crate) fn packet(scope: FileScope, role: Option<String>) -> Result<serde_json::Value> {
-    let mut packet: serde_json::Value = serde_json::from_str(&pack(scope, role, "json")?)?;
+pub(crate) fn packet(
+    scope: FileScope,
+    role: Option<String>,
+    root: Option<&Path>,
+) -> Result<serde_json::Value> {
+    let mut packet: serde_json::Value = serde_json::from_str(&pack(scope, role, "json", root)?)?;
     ensure!(
         packet["schema"] == "packet.v1"
             && packet["outcome"] == "ok"
@@ -128,22 +166,30 @@ pub(crate) fn packet(scope: FileScope, role: Option<String>) -> Result<serde_jso
     Ok(packet)
 }
 
-fn pack(scope: FileScope, role: Option<String>, format: &str) -> Result<String> {
-    let output = command(Context::Pack {
-        scope,
-        role,
-        task: None,
-        task_file: None,
-        require: vec![],
-        explain: true,
-        format: format.into(),
-    })?
-    .stderr(Stdio::inherit())
-    .output()
-    .context(SETUP)?;
+fn pack(
+    scope: FileScope,
+    role: Option<String>,
+    format: &str,
+    root: Option<&Path>,
+) -> Result<String> {
+    let (mut child, _snapshot) = command(
+        Context::Pack {
+            scope,
+            role,
+            task: None,
+            task_file: None,
+            require: vec![],
+            explain: true,
+            format: format.into(),
+        },
+        root,
+    )?;
+    let output = child.stderr(Stdio::inherit()).output().context(SETUP)?;
     ensure!(
         output.status.success(),
         "openctx failed. No prompt generated"
     );
-    Ok(String::from_utf8(output.stdout)?)
+    let text = String::from_utf8(output.stdout)?;
+    crate::rules::files::scan(&text)?;
+    Ok(text)
 }

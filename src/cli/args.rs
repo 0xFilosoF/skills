@@ -60,6 +60,31 @@ pub(crate) enum Action {
         after_help = "Example\n  ryvz prompt --role engineering --skills code-review --task \"Review the change\" --doc README.md"
     )]
     Prompt(Prompt),
+    /// Run the optional Linux team supervisor in the foreground.
+    Serve {
+        #[arg(long, default_value = "/etc/ryvz/service.toml", value_name = "FILE")]
+        config: std::path::PathBuf,
+        /// Inspect the tracker and existing ownership once without writing.
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Inspect or control a running Linux team supervisor over its private socket.
+    Work {
+        #[arg(
+            long,
+            global = true,
+            default_value = "/etc/ryvz/service.toml",
+            value_name = "FILE"
+        )]
+        config: std::path::PathBuf,
+        #[command(subcommand)]
+        command: WorkCommand,
+    },
+    /// Validate the locked project policy or explain one decision without accessing its target.
+    Rules {
+        #[command(subcommand)]
+        command: RulesCommand,
+    },
     /// Coordinate local tasks, verify shared inputs and route revisions.
     #[command(
         after_help = "Try in an empty directory\n  ryvz init --minimal --roles product,marketing,engineering\n  ryvz flow example > faq.toml\n  ryvz flow start tickets --plan faq.toml\n  ryvz flow read tickets faq\n\nUse one dispatcher per flow. A manual read does not reserve work."
@@ -112,26 +137,131 @@ pub(crate) enum Action {
     },
 }
 
+#[derive(Subcommand, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "command", rename_all = "snake_case", deny_unknown_fields)]
+pub(crate) enum WorkCommand {
+    /// List current owners, blocked issues, budgets and next actions.
+    List {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Show one issue, including live steps and the current approval request.
+    Show {
+        issue: String,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Read recent redacted events for one issue.
+    Events {
+        issue: String,
+        #[arg(long)]
+        follow: bool,
+    },
+    /// Stop work and preserve the reservation until explicit resume.
+    Pause {
+        issue: String,
+        #[arg(long, default_value = "operator pause")]
+        reason: String,
+    },
+    /// Clear a local pause. Tracker eligibility and remaining budgets still apply.
+    Resume {
+        issue: String,
+        #[arg(long, default_value = "operator resume")]
+        reason: String,
+    },
+    /// End this execution and release scopes after confirmed shutdown.
+    Cancel {
+        issue: String,
+        #[arg(long, default_value = "operator cancellation")]
+        reason: String,
+    },
+    /// Grant one pending operation for this issue and generation.
+    Approve {
+        issue: String,
+        #[arg(long)]
+        request: String,
+    },
+    /// Reject one pending operation without running it.
+    Reject {
+        issue: String,
+        #[arg(long)]
+        request: String,
+    },
+}
+
+#[derive(Subcommand)]
+pub(crate) enum RulesCommand {
+    /// Validate mandatory and optional project rules against the lock.
+    Check,
+    /// Check a pinned adapter and run synthetic isolation probes. No task is sent.
+    Verify {
+        #[arg(long, value_name = "FILE")]
+        config: std::path::PathBuf,
+        #[arg(long, value_parser = id, default_value = "team")]
+        agent: String,
+        #[arg(long, value_enum, default_value = "unattended")]
+        mode: crate::agents::config::Mode,
+    },
+    /// Resolve a permission without opening or testing the target.
+    Explain {
+        #[arg(value_enum)]
+        action: crate::rules::Action,
+        target: String,
+        #[arg(long, value_parser = id)]
+        role: Option<String>,
+        #[arg(long, value_parser = id)]
+        task: Option<String>,
+    },
+}
+
 #[derive(Subcommand)]
 pub(crate) enum Flow {
     /// Print a starter plan in TOML. Select the product, marketing and engineering roles.
     Example,
+    /// Resolve a plan, its locked skills, owners and cases without starting a flow.
+    Validate {
+        #[arg(long)]
+        plan: String,
+        #[command(flatten)]
+        routing: Routing,
+    },
     /// Validate and start a named flow from a project-relative TOML plan.
     Start {
         #[arg(value_parser = id)]
         name: String,
         #[arg(long)]
         plan: String,
+        #[command(flatten)]
+        routing: Routing,
     },
     /// List current revisions, tasks ready to run and unresolved dependencies.
     Status {
         #[arg(value_parser = id)]
         name: String,
     },
+    /// Show case evidence, holds and repair counts without candidate text (v2).
+    Report {
+        #[arg(value_parser = id)]
+        name: String,
+    },
+    /// Grant one extra correction against the current repair hold (v2).
+    Retry {
+        #[arg(value_parser = id)]
+        name: String,
+        #[arg(value_parser = id)]
+        task: String,
+        #[arg(long)]
+        revision: u64,
+        #[arg(long)]
+        reason: String,
+    },
     /// Require every task to be current and optionally match an earlier acceptance snapshot.
     Check {
         #[arg(value_parser = id)]
         name: String,
+        /// Require a v2 flow started with exactly these reviewed plan bytes.
+        #[arg(long, value_name = "FILE")]
+        require_plan: Option<String>,
         /// Refuse a different revision even if all tasks are current again.
         #[arg(long)]
         expect: Option<String>,
@@ -188,22 +318,59 @@ Use the fields in the packet's artifacts and accept maps. A stale result is reje
         receipt: String,
     },
     /// Run a trusted adapter for ready tasks. Pass the executable after --.
-    Run {
-        #[arg(value_parser = id)]
-        name: String,
-        /// Maximum concurrent adapter processes.
-        #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u8).range(1..=32))]
-        jobs: u8,
-        /// Maximum dispatches per task in this invocation, including revisions.
-        #[arg(long, default_value_t = 3, value_parser = clap::value_parser!(u8).range(1..=32))]
-        attempts: u8,
-        /// Time limit in seconds for each invocation of the adapter.
-        #[arg(long, default_value_t = 600, value_parser = clap::value_parser!(u32).range(1..=86400))]
-        timeout: u32,
-        /// Trusted program and fixed arguments. Reads one packet and writes one reply.
-        #[arg(last = true, required = true, num_args = 1..)]
-        command: Vec<std::ffi::OsString>,
-    },
+    Run(Run),
+}
+
+#[derive(Args)]
+pub(crate) struct Routing {
+    /// Trusted absolute host file for isolated drivers. Tracker access is unnecessary.
+    #[arg(long, requires = "route", value_name = "FILE")]
+    pub config: Option<std::path::PathBuf>,
+    /// Reviewed host route.
+    #[arg(long, requires = "config", value_parser = id)]
+    pub route: Option<String>,
+}
+
+impl Routing {
+    pub fn selection(self) -> Option<crate::agents::Selection> {
+        self.config
+            .zip(self.route)
+            .map(|(config, route)| crate::agents::Selection { config, route })
+    }
+}
+
+#[derive(Args)]
+pub(crate) struct Run {
+    #[command(flatten)]
+    pub routing: Routing,
+    #[arg(value_parser = id)]
+    pub name: String,
+    /// Maximum concurrent adapter processes.
+    #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u8).range(1..=32))]
+    pub jobs: u8,
+    /// Maximum dispatches per task in this invocation, including revisions.
+    #[arg(long, default_value_t = 3, value_parser = clap::value_parser!(u8).range(1..=32))]
+    pub attempts: u8,
+    /// Time limit in seconds for each invocation of the adapter.
+    #[arg(long, default_value_t = 600, value_parser = clap::value_parser!(u32).range(1..=86400))]
+    pub timeout: u32,
+    /// Trusted test executable, required on every v2 run.
+    #[arg(long, value_name = "PROGRAM")]
+    pub checker: Option<std::path::PathBuf>,
+    /// Literal argument to the checker. Repeat in order.
+    #[arg(
+        long,
+        requires = "checker",
+        value_name = "ARG",
+        allow_hyphen_values = true
+    )]
+    pub checker_arg: Vec<String>,
+    /// Run only ready checks and hand pending work back to manual authors.
+    #[arg(long, requires = "checker", conflicts_with = "command")]
+    pub checks_only: bool,
+    /// Trusted program and fixed arguments. Reads one packet and writes one reply.
+    #[arg(last = true, required_unless_present_any = ["checks_only","config"], conflicts_with = "config", num_args = 1..)]
+    pub command: Vec<std::ffi::OsString>,
 }
 
 #[derive(Args)]
