@@ -4,6 +4,7 @@ mod checker;
 mod input;
 mod plan;
 mod receipt;
+mod route;
 mod runner;
 mod state;
 mod store;
@@ -43,9 +44,11 @@ pub(crate) fn run(command: Flow) -> Result<()> {
         Flow::Example => Ok(crate::cli::write_stdout(include_str!(
             "../../examples/flow/faq.toml"
         ))?),
-        Flow::Validate { plan } => {
+        Flow::Validate { plan, routing } => {
             let raw = plan_file(&plan)?;
-            let mut report = State::new(&raw)?.validate()?;
+            let mut state = State::new(&raw)?;
+            state.route = routing.selection();
+            let mut report = state.validate()?;
             report["plan_digest"] = json!(crate::hash::hash_bytes(raw.as_bytes()));
             print(report)
         }
@@ -130,8 +133,13 @@ pub(crate) fn run(command: Flow) -> Result<()> {
             receipt,
         } => {
             let reply = read_json(io::stdin().lock())?;
-            let outcome =
-                Store::new(name).write(|state, view| state.submit(view, &task, &receipt, reply))?;
+            let outcome = Store::new(name).write(|state, view| {
+                ensure!(
+                    state.route.is_none(),
+                    "configured flows require a verified dispatcher"
+                );
+                state.submit(view, &task, &receipt, reply)
+            })?;
             print(&outcome)?;
             ensure!(
                 !matches!(outcome, Outcome::Stale),

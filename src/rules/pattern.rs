@@ -1,6 +1,6 @@
 //! Segment-aware, case-sensitive project globs. No character classes or path expansion.
 
-pub(super) fn valid(value: &str, glob: bool) -> bool {
+pub(crate) fn valid(value: &str, glob: bool) -> bool {
     !value.is_empty()
         && value.len() <= 4096
         && value.split('/').all(|segment| {

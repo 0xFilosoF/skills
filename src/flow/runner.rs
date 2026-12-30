@@ -6,7 +6,11 @@ use {
         checker::{Binding, Checked},
         read_json,
     },
-    crate::{cli::Run, config::Names, execution::process},
+    crate::{
+        cli::Run,
+        config::Names,
+        execution::{isolation, process},
+    },
     anyhow::{Context, Result, ensure},
     serde_json::{Value, json},
     std::{ffi::OsString, process::Command, sync::mpsc, thread, time::Duration},
@@ -25,11 +29,22 @@ struct Programs {
 
 impl Programs {
     fn invoke(&self, ticket: &Ticket) -> Result<Response> {
+        let sandbox;
         let adapter = if ticket.check {
-            self.checker
-                .as_ref()
-                .context("v2 runs require --checker")?
-                .command()
+            let checker = self.checker.as_ref().context("v2 runs require --checker")?;
+            if !ticket.sources.is_empty() {
+                sandbox = checker.isolated(&ticket.sources)?;
+                sandbox.command
+            } else {
+                checker.command()
+            }
+        } else if let Some(profile) = &ticket.profile {
+            sandbox = isolation::prepare(
+                &profile.driver.executable,
+                &profile.driver.sha256,
+                &ticket.sources,
+            )?;
+            sandbox.command
         } else {
             let mut adapter = Command::new(self.worker.first().context("missing worker command")?);
             adapter.args(&self.worker[1..]);
@@ -49,17 +64,45 @@ pub(super) fn run(args: Run) -> Result<Value> {
     let _dispatcher = store.dispatcher()?;
     let jobs = usize::from(args.jobs);
     let attempts = args.attempts;
-    let checker = if let Some(program) = args.checker {
-        let binding = Binding::resolve(&program, args.checker_arg)?;
-        store.write(|state, _| state.bind(&binding))?;
-        Some(binding)
+    let selected = args.routing.selection();
+    let checker = args
+        .checker
+        .map(|program| Binding::resolve(&program, args.checker_arg))
+        .transpose()?;
+    if selected.is_some() {
+        isolation::probe()?;
+    }
+    if selected.is_some() || checker.is_some() {
+        store.write(|state, view| {
+            ensure!(
+                state.route.is_none() || state.route == selected,
+                "resume using the original host config and route"
+            );
+            ensure!(
+                !view.protected || args.checks_only || selected.is_some(),
+                "schema 3 workers require --config and --route"
+            );
+            ensure!(
+                view.status.progress.is_none() || checker.is_some(),
+                "v2 runs require --checker"
+            );
+            if let Some(binding) = &checker {
+                state.bind(binding)?;
+            }
+            state.route = selected;
+            state.view()?;
+            Ok(())
+        })?;
     } else {
-        store.read(|_, view| {
+        store.read(|state, view| {
+            ensure!(
+                !view.protected && state.route.is_none(),
+                "isolated workers require --config and --route"
+            );
             ensure!(view.status.progress.is_none(), "v2 runs require --checker");
             Ok(())
         })?;
-        None
-    };
+    }
     let programs = Programs {
         worker: args.command,
         checker,

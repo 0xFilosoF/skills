@@ -1,7 +1,7 @@
 //! Project policy is a ceiling on host-selected work. A driver cannot add permissions.
 
 pub(crate) mod files;
-mod pattern;
+pub(crate) mod pattern;
 
 use {
     crate::{
@@ -217,6 +217,15 @@ pub(crate) fn fingerprint(rules: Option<&Rules>, schema: u32) -> Result<String> 
 }
 
 pub(crate) fn run(command: RulesCommand) -> Result<()> {
+    if let RulesCommand::Verify {
+        config,
+        agent,
+        mode,
+    } = &command
+    {
+        let profile = crate::agents::verify(config, agent, *mode)?;
+        return Ok(write_line(serde_json::to_string(&profile)?)?);
+    }
     let workspace = Workspace::load(false)?;
     workspace.lock()?;
     let Workspace::Project { schema, rules, .. } = &workspace else {
@@ -224,6 +233,7 @@ pub(crate) fn run(command: RulesCommand) -> Result<()> {
     };
     let digest = fingerprint(rules.as_deref(), *schema)?;
     let result = match command {
+        RulesCommand::Verify { .. } => unreachable!(),
         RulesCommand::Check => json!({
             "schema":schema, "builtin":BUILTIN, "policy_digest":digest,
             "entries":rules.as_ref().map_or(0, |rules| rules.entries.len()),

@@ -4,6 +4,7 @@
 //! interface without opening a project or resolving any sources.
 #![warn(missing_docs)]
 
+mod agents;
 mod cli;
 mod config;
 mod context;

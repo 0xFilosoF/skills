@@ -1,0 +1,31 @@
+# Append to a schema 3 application. These rules restrict declared resources.
+[rules]
+version = 1
+default = "deny"
+
+[[rules.entries]]
+id = "chart-source"
+effect = "allow"
+actions = ["fs.read"]
+targets = ["src/chart/**", "rule.md", "config/env.example.toml"]
+
+[[rules.entries]]
+id = "chart-patch"
+effect = "allow"
+actions = ["fs.write"]
+targets = ["src/chart/**"]
+roles = ["engineering"]
+tasks = ["code"]
+
+[[rules.entries]]
+id = "protect-generated"
+effect = "deny"
+actions = ["fs.write", "fs.delete"]
+targets = ["src/chart/generated/**"]
+
+[[rules.entries]]
+id = "update-fixture"
+effect = "ask"
+actions = ["tool.call"]
+targets = ["fixtures.request-update"]
+tasks = ["code"]

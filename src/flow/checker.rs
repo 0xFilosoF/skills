@@ -119,6 +119,13 @@ impl Binding {
         Ok(())
     }
 
+    pub fn isolated(&self, files: &Map<String>) -> Result<crate::execution::isolation::Sandbox> {
+        let mut stage =
+            crate::execution::isolation::prepare(&self.executable, &self.checksum, files)?;
+        stage.command.args(&self.args);
+        Ok(stage)
+    }
+
     pub fn command(&self) -> Command {
         let mut command = Command::new(&self.executable);
         command.args(&self.args);

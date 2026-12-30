@@ -1,0 +1,9 @@
+schema = 1
+
+[project]
+adapter = "/opt/ryvz/bin/chart-adapter"
+adapter_sha256 = "sha256:REPLACE_WITH_REVIEWED_DIGEST"
+
+[routes.chart]
+plan = "plans/chart-bug.toml"
+paths = ["src/chart/**"]

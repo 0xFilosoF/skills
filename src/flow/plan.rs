@@ -60,9 +60,9 @@ pub(super) struct Task {
     #[serde(default, skip_serializing_if = "Map::is_empty")]
     accept: Map<Value>,
     #[serde(default)]
-    paths: Vec<String>,
+    pub paths: Vec<String>,
     #[serde(default)]
-    expect_policy: Vec<String>,
+    pub expect_policy: Vec<String>,
 }
 
 impl Plan {

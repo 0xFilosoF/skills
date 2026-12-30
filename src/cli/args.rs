@@ -121,6 +121,15 @@ pub(crate) enum Action {
 pub(crate) enum RulesCommand {
     /// Validate mandatory and optional project rules against the lock.
     Check,
+    /// Check a pinned adapter and run synthetic isolation probes. No task is sent.
+    Verify {
+        #[arg(long, value_name = "FILE")]
+        config: std::path::PathBuf,
+        #[arg(long, value_parser = id, default_value = "team")]
+        agent: String,
+        #[arg(long, value_enum, default_value = "unattended")]
+        mode: crate::agents::config::Mode,
+    },
     /// Resolve a permission without opening or testing the target.
     Explain {
         #[arg(value_enum)]
@@ -141,6 +150,8 @@ pub(crate) enum Flow {
     Validate {
         #[arg(long)]
         plan: String,
+        #[command(flatten)]
+        routing: Routing,
     },
     /// Validate and start a named flow from a project-relative TOML plan.
     Start {
@@ -237,7 +248,27 @@ Use the fields in the packet's artifacts and accept maps. A stale result is reje
 }
 
 #[derive(Args)]
+pub(crate) struct Routing {
+    /// Trusted absolute host file for isolated drivers. Tracker access is unnecessary.
+    #[arg(long, requires = "route", value_name = "FILE")]
+    pub config: Option<std::path::PathBuf>,
+    /// Reviewed host route.
+    #[arg(long, requires = "config", value_parser = id)]
+    pub route: Option<String>,
+}
+
+impl Routing {
+    pub fn selection(self) -> Option<crate::agents::Selection> {
+        self.config
+            .zip(self.route)
+            .map(|(config, route)| crate::agents::Selection { config, route })
+    }
+}
+
+#[derive(Args)]
 pub(crate) struct Run {
+    #[command(flatten)]
+    pub routing: Routing,
     #[arg(value_parser = id)]
     pub name: String,
     /// Maximum concurrent adapter processes.
@@ -264,7 +295,7 @@ pub(crate) struct Run {
     #[arg(long, requires = "checker", conflicts_with = "command")]
     pub checks_only: bool,
     /// Trusted program and fixed arguments. Reads one packet and writes one reply.
-    #[arg(last = true, required_unless_present = "checks_only", num_args = 1..)]
+    #[arg(last = true, required_unless_present_any = ["checks_only","config"], conflicts_with = "config", num_args = 1..)]
     pub command: Vec<std::ffi::OsString>,
 }
 

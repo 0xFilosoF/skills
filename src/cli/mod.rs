@@ -112,6 +112,9 @@ fn dispatch(action: Action) -> Result<()> {
             | Plan(_)
             | List { .. }
             | Categories
+            | Rules {
+                command: args::RulesCommand::Verify { .. }
+            }
             | Hooks(_)
             | Tools
             | Flow { root: Some(_), .. }

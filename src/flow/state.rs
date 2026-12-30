@@ -8,7 +8,12 @@ use {
         checker::Checked,
         plan::{Material, Sources},
     },
-    crate::{config::Names, hash, lock, sync, workspace::Workspace},
+    crate::{
+        agents::{Profile, Selection},
+        config::Names,
+        hash, lock, sync,
+        workspace::Workspace,
+    },
     anyhow::{Context, Result, ensure},
     quality::{Blocked, Progress, Quality},
     serde::{Deserialize, Serialize},
@@ -28,6 +33,8 @@ pub(super) struct State {
     drafts: Map<Reply>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     quality: Option<Quality>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub route: Option<Selection>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -80,6 +87,8 @@ pub(super) struct View {
     pub receipt: Option<Receipt>,
     ready: Map<Material>,
     skills: Map<Names>,
+    pub profiles: Map<Profile>,
+    pub protected: bool,
 }
 
 pub(super) struct Ticket {
@@ -87,6 +96,8 @@ pub(super) struct Ticket {
     pub receipt: String,
     pub packet: Value,
     pub check: bool,
+    pub profile: Option<Profile>,
+    pub sources: Map<String>,
 }
 
 pub(super) fn digest(value: &impl Serialize) -> Result<String> {
@@ -120,6 +131,7 @@ impl State {
         }
         Ok(json!({
             "version":self.plan.version, "final":self.plan.review, "graph":graph,
+            "drivers":view.profiles.iter().map(|(key,p)| (key,p.describe())).collect::<std::collections::BTreeMap<_,_>>(),
             "inputs":self.versions, "owners":owners, "uncovered":[], "ready":view.status.ready,
         }))
     }
@@ -129,6 +141,7 @@ impl State {
         Ok(Self {
             quality: (plan.version == 2).then(|| Quality::new(hash::hash_bytes(raw.as_bytes()))),
             binding: String::new(),
+            route: None,
             nonce: String::new(),
             clock: 1,
             versions: plan.inputs.keys().map(|k| (k.clone(), 1)).collect(),
@@ -164,6 +177,17 @@ impl State {
                 && (self.plan.version == 2) == self.quality.is_some(),
             "invalid flow inputs"
         );
+        let protected = matches!(&workspace, Workspace::Project { schema: 3, .. });
+        let profiles = if let Some(selected) = &self.route {
+            super::route::resolve(
+                &self.plan,
+                &workspace,
+                selected,
+                self.quality.as_ref().map(|q| q.plan_digest.as_str()),
+            )?
+        } else {
+            Map::new()
+        };
         let mut status = Status {
             inputs: self.versions.clone(),
             progress: self.quality.as_ref().map(|_| Progress {
@@ -181,6 +205,11 @@ impl State {
                 .plan
                 .prepare(key, &workspace, &mut sources)
                 .with_context(|| format!("checking task {key}"))?;
+            if let Some(profile) = profiles.get(key) {
+                material
+                    .basis
+                    .insert("profile".into(), profile.digest.clone());
+            }
             if let Some(policy) = &policy {
                 material.basis.insert("policy".into(), policy.clone());
             }
@@ -289,6 +318,8 @@ impl State {
         }
         sources.confirm(&workspace)?;
         Ok(View {
+            profiles,
+            protected,
             status,
             ready,
             receipt,
@@ -361,7 +392,25 @@ impl State {
             packet["feedback"] = json!(feedback);
             packet["previous"] = previous.value.clone();
         }
+        let mut sources = Map::new();
+        if check && self.route.is_some() {
+            for path in &self.plan.checks[key].watch {
+                sources.insert(
+                    path.clone(),
+                    material.basis[&format!("file:{path}")].clone(),
+                );
+            }
+        }
+        if view.profiles.contains_key(key) {
+            for path in &self.plan.tasks[key].paths {
+                if let Some(digest) = material.basis.get(&format!("file:{path}")) {
+                    sources.insert(path.clone(), digest.clone());
+                }
+            }
+        }
         Ok(Ticket {
+            sources,
+            profile: view.profiles.get(key).cloned(),
             task: key.into(),
             receipt,
             packet,
