@@ -1,5 +1,7 @@
 //! Delegate explicit requests to an existing, authorized openctx workspace.
 
+mod snapshot;
+
 use {
     crate::{
         cli::{Context, FileScope},
@@ -16,7 +18,7 @@ use {
 };
 
 // Pin discovery to this root even when it is nested inside another workspace.
-// openctx owns the config format, bundle roots, trust checks and path matching.
+// OpenCtx owns trust checks, path matching and packet construction.
 fn config(root: &Path) -> Result<&'static str> {
     const MANAGED: &str = ".openctx/config.toml";
     const LEGACY: &str = "openctx.toml";
@@ -37,10 +39,12 @@ fn config(root: &Path) -> Result<&'static str> {
     Ok(file)
 }
 
-fn command(query: Context) -> Result<Command> {
+fn command(query: Context) -> Result<(Command, tempfile::TempDir)> {
     let root = env::var_os("RYVZ_OPENCTX_ROOT")
         .map(PathBuf::from)
         .unwrap_or(env::current_dir()?);
+    let config = config(&root)?;
+    let snapshot = snapshot::stage(&root, config)?;
     let mut command = Command::new("openctx");
     command.env_clear();
     if let Some(path) = env::var_os("PATH") {
@@ -48,8 +52,8 @@ fn command(query: Context) -> Result<Command> {
     }
     command
         .arg("-C")
-        .arg(&root)
-        .args(["--config", config(&root)?]);
+        .arg(snapshot.path())
+        .args(["--config", config]);
     match query {
         Context::Check => command.args(["check", "--strict"]),
         Context::Search { term } if !term.trim().is_empty() => {
@@ -65,6 +69,20 @@ fn command(query: Context) -> Result<Command> {
             explain,
             format,
         } => {
+            if let Some(text) = &task {
+                crate::rules::files::scan(text)?;
+            }
+            if task_file.is_some() {
+                use std::io::{Read, Seek, Write};
+                let mut text = String::new();
+                std::io::stdin().take(65537).read_to_string(&mut text)?;
+                ensure!(text.len() <= 65536, "task exceeds 64 KiB");
+                crate::rules::files::scan(&text)?;
+                let mut data = tempfile::tempfile()?;
+                data.write_all(text.as_bytes())?;
+                data.rewind()?;
+                command.stdin(data);
+            }
             command.args(["pack", "--format", &format]);
             if explain {
                 command.arg("--explain");
@@ -86,7 +104,7 @@ fn command(query: Context) -> Result<Command> {
         }
         _ => bail!("supply a non-empty term or ID"),
     };
-    Ok(command)
+    Ok((command, snapshot))
 }
 
 const SETUP: &str = "cannot run openctx. Check PATH and see `ryvz tools` for setup";
@@ -108,7 +126,8 @@ pub(crate) fn run(query: Context) -> Result<()> {
             policy.require(crate::rules::Action::Read, file)?;
         }
     }
-    let status = command(query)?.status().context(SETUP)?;
+    let (mut child, _snapshot) = command(query)?;
+    let status = child.status().context(SETUP)?;
     ensure!(
         status.success(),
         "openctx failed ({status}). See the diagnostic above"
@@ -143,7 +162,7 @@ pub(crate) fn packet(scope: FileScope, role: Option<String>) -> Result<serde_jso
 }
 
 fn pack(scope: FileScope, role: Option<String>, format: &str) -> Result<String> {
-    let output = command(Context::Pack {
+    let (mut child, _snapshot) = command(Context::Pack {
         scope,
         role,
         task: None,
@@ -151,10 +170,8 @@ fn pack(scope: FileScope, role: Option<String>, format: &str) -> Result<String> 
         require: vec![],
         explain: true,
         format: format.into(),
-    })?
-    .stderr(Stdio::inherit())
-    .output()
-    .context(SETUP)?;
+    })?;
+    let output = child.stderr(Stdio::inherit()).output().context(SETUP)?;
     ensure!(
         output.status.success(),
         "openctx failed. No prompt generated"

@@ -6,7 +6,7 @@ use {
     std::{fs::File, io::Read, path::Path},
 };
 
-pub(super) fn protected(target: &str, action: Action) -> Option<&'static str> {
+pub(crate) fn protected(target: &str, action: Action) -> Option<&'static str> {
     for name in target.split('/') {
         let lower = name.to_ascii_lowercase();
         let name = lower.as_str();
@@ -52,7 +52,15 @@ pub(super) fn protected(target: &str, action: Action) -> Option<&'static str> {
         ) || (action != Action::Read
             && matches!(
                 name,
-                ".agents" | "plans" | ".claude" | ".codex" | ".pi" | ".opencode"
+                ".gitattributes"
+                    | ".gitmodules"
+                    | ".gitignore"
+                    | ".agents"
+                    | "plans"
+                    | ".claude"
+                    | ".codex"
+                    | ".pi"
+                    | ".opencode"
             ))
         {
             return Some("builtin.control");
@@ -79,20 +87,29 @@ pub(crate) fn single_link(file: &std::fs::Metadata) -> Result<()> {
 /// Linux. Other hosts retain the portable symlink checks for trusted adapters.
 pub(crate) fn open(path: &Path) -> Result<File> {
     #[cfg(target_os = "linux")]
-    let file = {
-        use rustix::fs::{CWD, Mode, OFlags, ResolveFlags, openat2};
-        let fd = openat2(
-            CWD,
-            path,
-            OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NONBLOCK | OFlags::NOCTTY,
-            Mode::empty(),
-            ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_MAGICLINKS,
-        )
-        .context("cannot open a regular project file without following links")?;
-        File::from(fd)
-    };
+    {
+        beneath(rustix::fs::CWD, path)
+    }
     #[cfg(not(target_os = "linux"))]
-    let file = File::open(path)?;
+    {
+        let file = File::open(path)?;
+        single_link(&file.metadata()?)?;
+        Ok(file)
+    }
+}
+
+#[cfg(target_os = "linux")]
+pub(crate) fn beneath(root: impl std::os::fd::AsFd, path: &Path) -> Result<File> {
+    use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
+    let fd = openat2(
+        root,
+        path,
+        OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NONBLOCK | OFlags::NOCTTY,
+        Mode::empty(),
+        ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_MAGICLINKS,
+    )
+    .context("cannot open a regular project file without following links")?;
+    let file = File::from(fd);
     single_link(&file.metadata()?)?;
     Ok(file)
 }

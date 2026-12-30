@@ -209,6 +209,13 @@ impl Plan {
             }
         }
         ensure!(files.len() <= 128, "at most 128 artifacts per flow");
+        ensure!(
+            self.checks
+                .values()
+                .flat_map(|check| &check.watch)
+                .all(|file| !files.contains(&file.to_lowercase())),
+            "an artifact cannot replace an independent check source"
+        );
         for file in &files {
             for (end, _) in file.match_indices('/') {
                 ensure!(

@@ -537,6 +537,7 @@ fn validate_resolves_the_same_locked_graph_without_creating_state() {
         CHECKED.replace("accept = { approved = true }", ""),
         CHECKED.replace("watch = [\"qa/refunds.mjs\"]", "watch = []"),
         CHECKED.replace("[checks.refunds]", "[checks.faq]"),
+        CHECKED.replace("help/refunds.md", "qa/refunds.mjs"),
         CHECKED.replace("days = 14", "refunds = 14"),
         CHECKED.replace("customer-window", "staff-window"),
         CHECKED.replace("customer-window = \"faq\"", "customer-window = \"days\""),
