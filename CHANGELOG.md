@@ -19,9 +19,13 @@ interface and opt into the Linux service for ticket delivery.
   Inspect decisions with `rules check` and `rules explain`. Verify and run
   [isolated Flow JSON adapters](docs/native-orchestration.md) on Linux.
 - Build the optional `orchestrator` feature for the experimental single-host
-  queue. Preview a file or read-only Linear tracker, reserve write scopes,
+  queue. Preview a file or Linear tracker, reserve write scopes,
   control launches with `work` and prepare a local commit for human review.
-  The service makes no remote writes.
+  Existing configurations stay local with read-only intake.
+- Submit a reviewed brief with `work submit`. Opt in to [GitHub delivery](docs/delivery.md)
+  for checked routes. Track one pull request through CI, developer revisions
+  and manual or policy-controlled merge. Enable Linear writes independently
+  for ticket creation, progress and closure.
 - Replay a disposable [OpenBoard queue](docs/native-orchestration.md#replay-a-local-openboard-queue)
   offline or [check internal guides](examples/flow/wiki/README.md) against
   OpenCtx grants and project wording. Both integrations are optional examples.

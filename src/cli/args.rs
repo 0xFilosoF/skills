@@ -134,6 +134,18 @@ pub(crate) enum Action {
 #[derive(Subcommand, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "command", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum WorkCommand {
+    /// Create a ticket from a reviewed brief. Repeat the same ID to recover a submission.
+    Submit {
+        /// A local ticket key or a caller-generated Linear issue UUID.
+        id: String,
+        #[arg(long, value_parser = id)]
+        route: String,
+        #[arg(long)]
+        owner: String,
+        /// Private UTF-8 brief. The first line is the title.
+        #[arg(long)]
+        file: std::path::PathBuf,
+    },
     /// List current owners, blocked issues, budgets and next actions.
     List {
         #[arg(long)]

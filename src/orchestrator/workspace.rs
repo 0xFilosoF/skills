@@ -131,6 +131,20 @@ pub(super) fn inspect(config: &Config, dir: &Path, route_id: &str, sha: &str) ->
         .implementation_task
         .as_deref()
         .context("missing implementation task")?;
+    if config
+        .delivery
+        .as_ref()
+        .is_some_and(|d| d.routes.contains(route_id))
+    {
+        ensure!(
+            graph["version"] == 2
+                && graph["inputs"]["review-feedback"].is_number()
+                && graph["graph"][implementation]["needs"]
+                    .as_array()
+                    .is_some_and(|needs| needs.iter().any(|name| name == "review-feedback")),
+            "remote routes need a checked v2 implementation consuming review-feedback"
+        );
+    }
     ensure!(
         graph["graph"][implementation]["kind"] == "task"
             && graph["owners"]
@@ -294,7 +308,12 @@ impl Project {
     }
 
     /// Build a local review ref only. No push, pull request, tracker mutation or merge.
-    pub fn candidate(&self, config: &Config, snapshot: &str) -> Result<String> {
+    pub fn candidate(
+        &self,
+        config: &Config,
+        snapshot: &str,
+        previous: Option<&str>,
+    ) -> Result<String> {
         ensure!(
             lock::checksum(snapshot) && base(config)? == self.base,
             "base changed before review"
@@ -369,6 +388,19 @@ impl Project {
                     .all(|path| files.contains_key(path)),
             "unexpected or empty candidate diff"
         );
+        let parent = previous.unwrap_or(&self.base);
+        ensure!(crate::config::commit_id(parent), "invalid review parent");
+        if parent != self.base {
+            output(git(&self.root).args(["merge-base", "--is-ancestor", &self.base, parent]))?;
+            // A replay of the same snapshot keeps the original commit reachable.
+            if output(git(&self.root).args(["rev-parse", &format!("{parent}^{{tree}}")]))? == tree
+                && output(git(&self.root).args(["show", "-s", "--format=%s", parent]))?
+                    == format!("review: proposed flow {snapshot}")
+            {
+                self.check(config, snapshot, None)?;
+                return Ok(parent.to_owned());
+            }
+        }
         let when = output(git(&self.root).args(["show", "-s", "--format=%cI", &self.base]))?;
         let head = output(
             git(&self.root)
@@ -382,7 +414,7 @@ impl Project {
                     "commit-tree",
                     &tree,
                     "-p",
-                    &self.base,
+                    parent,
                     "-m",
                     &format!("review: proposed flow {snapshot}"),
                 ]),

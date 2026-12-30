@@ -69,7 +69,14 @@ def openboard(host):
     assert first["candidate"] == 2 and first["review_head"] and first["snapshot"]
     events = host.cli("work", "events", "QZ-1")
     assert Counter(row["task"] for row in events if row["event"] == "started") == TASKS
-    assert board("show", "QZ-1")["status"] == "todo"  # service has no write-back
+    # A board adapter can display supervisor state without giving the worker a claim.
+    card = board("show", first["issue"])
+    assert card["status"] == "todo" and card["notes"] == report
+    if first["state"] == "human_review" and first["review_head"]:
+        board("edit", first["issue"], "--status", "doing")
+    assert board("show", "QZ-1")["status"] == "doing"
+    refresh()
+    assert host.wait("human_review", first["issue"])["review_head"] == first["review_head"]
     board("edit", "QZ-1", "--status", "done")
     assert board("next", "QZ")["id"] == "QZ-2"
     refresh()
