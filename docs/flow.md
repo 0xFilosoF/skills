@@ -10,70 +10,29 @@ agree on a plan once. The CLI handles concurrent reads, conditional writes,
 dependency tracking, returns and verification. Your team provides the work
 and decides what counts as a pass. Neither a model nor openctx is required.
 
-Use [v2 checks](#require-independent-checks) for required test evidence.
-The next example demonstrates the original v1 adapter contract.
-
 ## Try it in a minute
 
-Start in this repository with [ryvz on PATH](../README.md#experimental-cli)
-and Node 24. This [local adapter](../examples/flow/faq.mjs) uses a theatre's
-old 30-day template. The approved period is 14 days.
+Use [ryvz on PATH](../README.md#ryvz-cli) and Node 24. Choose a directory
+where `demo` does not exist. The exported files are ordinary source
+files. Review the worker and test before executing them.
 
-```sh
-adapter="$PWD/examples/flow/faq.mjs"
-demo=$(mktemp -d)
-cd "$demo"
-ryvz init --minimal --roles product,marketing,engineering
-ryvz flow example > faq.toml
-ryvz flow start tickets --plan faq.toml
-ryvz flow run tickets --jobs 2 -- node "$adapter" > run.json
-cat run.json
-snapshot=$(node -p "require('./run.json').snapshot")
-ryvz flow check tickets --expect "$snapshot" --export ready > receipt.json
-ryvz flow verify --root ready --expect "$snapshot" < receipt.json
-cat ready/help/refunds.md
-```
-
-The FAQ and box office rule start together. The reviewer returns the FAQ
-with a correction. The dispatcher repeats the FAQ and review. The box office
-rule runs once. Five dispatches produce two verified files. The example
-uses a local trusted run to obtain the snapshot. In CI, take it from an
-independent, trusted review or build record.
-
-Change just the venue. Run the following in the same shell.
-
-```sh
-printf '%s\n' '"River Theatre"' | ryvz flow set tickets venue --revision 1
-ryvz flow status tickets
-ryvz flow run tickets --jobs 2 -- node "$adapter"
-```
-
-Only `faq` and `review` need new answers. The earlier
-`ryvz flow check tickets --expect "$snapshot"` now fails, even after the
-new review passes. The old files can still pass `verify` against their own
-old receipt. Recheck the controlling project before publishing.
-
-## Require independent checks
-
-**Opt into plan v2** when a reviewed project test must run before approval.
-Keep the same CLI and application manifest. A new named flow gets its own
-plan, revisions and repair limits. Leave existing v1 flows in place.
-
-Start at the repository root with Node 24 and the new CLI on PATH.
 The [checker](../examples/flow/checked/qa/refunds.mjs) compares the actual
 text of both files with the approved notice period. The [worker](../examples/flow/checked/work.mjs)
 deliberately starts with the old FAQ. A manual approval cannot skip the check.
 
 ```sh
-demo=$(mktemp -d)
-cp -R examples/flow/checked/. "$demo/"
-cd "$demo"
+ryvz flow example --export demo
+cd demo
 ryvz init --minimal --roles product,marketing,engineering
 ryvz flow validate --plan faq.toml
 ryvz flow start tickets --plan faq.toml
 ryvz flow run tickets --jobs 2 --checker node --checker-arg qa/refunds.mjs -- node work.mjs > run.json
 cat run.json
 ryvz flow report tickets
+snapshot=$(node -p "require('./run.json').snapshot")
+ryvz flow check tickets --require-plan faq.toml --expect "$snapshot" --export ready > receipt.json
+ryvz flow verify --root ready --expect "$snapshot" < receipt.json
+cat ready/help/refunds.md
 ```
 
 The first check returns only `faq`. The box office author runs once.
@@ -81,6 +40,13 @@ The second check passes both cases. Review runs last. Expect six calls,
 three to authors, two to the checker and one to the reviewer. Repeat the
 same run with no changes and expect an empty `events` array. Run
 [the smoke test](../scripts/checked.sh) for an explicit negative export test.
+
+## Require independent checks
+
+Use a v2 plan for required project tests. A new named flow gets its own
+plan, revisions and repair limits. Leave existing v1 flows in place. The
+example reads its snapshot from a trusted local run. In CI, take it from
+an independent review or build record.
 
 The [internal guides example](../examples/flow/wiki/README.md) applies
 the same contract to two audiences. OpenCtx checks source permissions
@@ -208,9 +174,47 @@ Withhold release if the controlling project is unavailable or has changed.
 Offline verification proves the historical file bytes. A new decision may
 already have invalidated approval at the source.
 
+## Run the original v1 example
+
+Start in a new directory with [ryvz on PATH](../README.md#ryvz-cli)
+and Node 24. This [local adapter](../examples/flow/faq.mjs) uses a theatre's
+old 30-day template. The approved period is 14 days.
+
+```sh
+ryvz flow example --v1 --export original
+cd original
+ryvz init --minimal --roles product,marketing,engineering
+ryvz flow start tickets --plan faq.toml
+ryvz flow run tickets --jobs 2 -- node work.mjs > run.json
+cat run.json
+snapshot=$(node -p "require('./run.json').snapshot")
+ryvz flow check tickets --expect "$snapshot" --export ready > receipt.json
+ryvz flow verify --root ready --expect "$snapshot" < receipt.json
+cat ready/help/refunds.md
+```
+
+The FAQ and box office rule start together. The reviewer returns the FAQ
+with a correction. The dispatcher repeats the FAQ and review. The box office
+rule runs once. Five dispatches produce two verified files. The example
+uses a local trusted run to obtain the snapshot. In CI, take it from an
+independent, trusted review or build record.
+
+Change just the venue. Run the following in the same shell.
+
+```sh
+printf '%s\n' '"River Theatre"' | ryvz flow set tickets venue --revision 1
+ryvz flow status tickets
+ryvz flow run tickets --jobs 2 -- node work.mjs
+```
+
+Only `faq` and `review` need new answers. The earlier
+`ryvz flow check tickets --expect "$snapshot"` now fails, even after the
+new review passes. The old files can still pass `verify` against their own
+old receipt. Recheck the controlling project before publishing.
+
 ## Define the work
 
-Start with `ryvz flow example` or the [PDF plan](../examples/flow/pdf.toml).
+Start with `ryvz flow example --export demo` or the [PDF plan](../examples/flow/pdf.toml).
 Commit the plan alongside ordinary project files. Use a project with a
 reviewed `ryvz.toml` and `ryvz.lock`. A flow takes a private copy of the
 plan on start. Subsequent edits to that TOML do not mutate a running flow.

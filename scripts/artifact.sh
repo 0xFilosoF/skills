@@ -30,7 +30,7 @@ ryvz tools
 ryvz doctor
 ryvz sync
 ryvz prompt --role engineering --bundles review --task "Review a change" > /dev/null
-ryvz flow example > example.toml
+ryvz flow example --v1 > example.toml
 cat > plan.toml <<'PLAN'
 version = 1
 goal = "Check a release"

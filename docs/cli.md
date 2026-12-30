@@ -7,9 +7,24 @@ directory. Start them in an application with no existing ryvz project files.
 
 ## Start a project
 
-Follow the [build instructions](../README.md#experimental-cli) first.
+Follow the [build instructions](../README.md#ryvz-cli) first.
 `RYVZ_PREFIX` defaults to `~/.local`. With initialized submodules, you can
 also run `cargo install --locked --path .` from the skills repository.
+
+### Upgrade from 0.1 or a release candidate
+
+| Previous call | Current call |
+| --- | --- |
+| `roles` or `bundles` | `role` or `bundle`. The plural forms remain aliases. |
+| `categories` | Read `.categories` in `list --json`. Use `list --from . --json` for a local publisher. |
+| `route --role NAME` | Read `.skills[].id` in `role NAME`. The empty suggestions field was removed. |
+| `adapter claude-code` | `hooks links claude-code` |
+| `flow example` with a v1 worker | `flow example --v1` |
+
+Installed clients still call `hook CLIENT` on stdin. The event handler is
+hidden from the interactive command list. No hook reinstall is required.
+
+### Select a project
 
 ```sh
 ryvz list
@@ -78,14 +93,14 @@ Selecting `onboarding` alone leaves the openctx integration disabled.
 | Command | Result |
 | --- | --- |
 | `ryvz list` | Publisher roles, bundles, grouped skills and agent IDs |
-| `ryvz categories` | Category JSON from a publisher in the current directory or the built-in skills |
+| `ryvz list --json` | Publisher JSON with `roles`, `bundles`, `categories` and `agents`. Use `--from .` inside a publisher. |
 | `ryvz index` | Active role summaries plus explicitly selected bundles and individual skills with prerequisites |
 | `ryvz prompt --task "…"` | Local Markdown handoff for a session in this locked project |
-| `ryvz roles` | Active team and personal role summaries |
+| `ryvz role` | Active team and personal role summaries |
 | `ryvz role engineering` | JSON with referenced bundles, resolved skills, descriptions and requirements |
-| `ryvz bundles` | Named groups and direct members in the current manifest, or the built-in groups outside a project |
+| `ryvz bundle` | Named groups and direct members in the current manifest, or the built-in groups outside a project |
 | `ryvz bundle review` | Roles using this group and verified skill descriptions, including dependencies |
-| `ryvz tools` | Check PATH and show optional setup commands without executing or installing anything |
+| `ryvz tools [--json]` | Show the build profile, host prerequisites and optional tools without executing or installing anything |
 | `ryvz why grilling` | A locked item's upstream, digests and owners |
 | `ryvz read code-review [FILE.md]` | Verified Markdown, defaulting to `SKILL.md` |
 | `ryvz doctor` | Verify the manifest, lock, installed trees and embedded on-demand entries without writing |
@@ -147,11 +162,13 @@ an explicit `--root`. It never searches parent directories for a project.
 Setting `RYVZ_FLOW` to a valid flow ID adds a status command hint to an
 existing hook. It grants no permissions and performs no flow operations.
 
-### Optional checked plans
+### Checked plans
 
-`ryvz flow example` still prints a v1 plan. To opt in, start a new flow
-from a [reviewed v2 plan](flow.md#require-independent-checks). Keep
-`ryvz.toml` at schema 2 if you need only checked plans.
+`ryvz flow example` prints a v2 plan that watches `qa/refunds.mjs`.
+Use `ryvz flow example --export demo` to create a new directory containing
+the plan, worker and required checker. See the [complete run](flow.md#try-it-in-a-minute).
+Use `--v1` for the original plan. Existing v1 state and receipts remain
+valid. Keep `ryvz.toml` at schema 2 if you need only checked plans.
 
 | Command after `ryvz` | Purpose |
 | --- | --- |
@@ -179,7 +196,12 @@ the checker. A schema 3 dispatcher requires isolation. A schema 2 explicit
 command runs with the operator's permissions. Do not pass an untrusted
 executable to it.
 
-`serve` and `work` require a Linux build with `--features orchestrator`.
+`serve` and `work` appear in the team build's help. On Linux x86-64 or
+arm64 run `./install.sh ryvz --features orchestrator` from the checkout.
+Plain `./install.sh ryvz` and `./install.sh all` install the local profile.
+The `orchestrator` field in `ryvz tools --json` describes the installed
+binary. Executable discovery alone cannot verify user namespaces or seccomp.
+Use `rules verify` for a live isolation check.
 No service starts during project setup, prompt preparation or local dispatch.
 Use `serve --dry-run --config FILE` to preview intake. Use `work list --json`
 or `work show ISSUE --json` to inspect a running service.
@@ -259,7 +281,7 @@ A differing TypeScript adapter needs a manual merge.
 | Client ID | Adapter or discovery |
 | --- | --- |
 | `codex` | `$CODEX_HOME/hooks.json`, default `~/.codex/hooks.json` |
-| `claude-code` | `$CLAUDE_CONFIG_DIR/settings.json`, default `~/.claude/settings.json`. `ryvz adapter claude-code` prints optional shell commands for project links. |
+| `claude-code` | `$CLAUDE_CONFIG_DIR/settings.json`, default `~/.claude/settings.json`. `ryvz hooks links claude-code` prints optional shell commands for project links. |
 | `opencode` | `$XDG_CONFIG_HOME/opencode/plugins/ryvz-on-demand/index.ts` |
 | `pi` | `$PI_CODING_AGENT_DIR/extensions/ryvz.ts`, default `~/.pi/agent/extensions/ryvz.ts` |
 | `antigravity` | [Plugin](../hooks/antigravity/) installed through `agy` |

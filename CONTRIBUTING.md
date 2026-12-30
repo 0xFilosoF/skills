@@ -1,7 +1,7 @@
 # Contributing to skills
 
 Start with the [quick start](README.md#quick-start) and the [guide to skills
-and agents](docs/skills.md). For changes to the experimental ryvz CLI, see
+and agents](docs/skills.md). For changes to the ryvz CLI, see
 the [CLI reference](docs/cli.md). Use English for project-owned text. Keep
 source notices and quoted UTF-8 data intact. Use synthetic projects in
 examples, reports and tests. Follow our [code of conduct](CODE_OF_CONDUCT.md).

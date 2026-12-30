@@ -128,7 +128,7 @@ def replace(staged, dest, undo):
     undo.callback(dest.rename, staged)
 
 
-def install_binaries(*names):
+def install_binaries(*names, orchestrator=False):
     require(shutil.which("cargo"), "install Rust 1.94+ with Cargo and a native linker")
     cargo = ["cargo", "install", "--locked", "--root", prefix, "--path"]
     # Verify both tool pins and notices before installing the first binary.
@@ -136,7 +136,8 @@ def install_binaries(*names):
         builds = []
         for name in names:
             if name == "ryvz":
-                builds.append([*cargo, publisher.ROOT])
+                features = ["--features", "orchestrator"] if orchestrator else []
+                builds.append([*cargo, publisher.ROOT, *features])
                 continue
             tool = name.removesuffix("-core")
             require(tool in publisher.tools, f"missing tool in ryvz.lock: {tool}")
@@ -307,9 +308,13 @@ def main(args):
     if args == ["all"]:
         require(sys.version_info >= (3, 12), "last30days requires Python 3.12+")
         install_skills(None, launcher=True, binaries=("ryvz", "openctx", "rtk"))
-    elif args == ["ryvz"]:
+    elif args in (["ryvz"], ["ryvz", "--features", "orchestrator"]):
+        team = len(args) > 1
+        if team:
+            require(sys.platform == "linux" and os.uname().machine in {"x86_64", "aarch64"},
+                    "the orchestrator requires Linux x86-64 or arm64")
         publisher.restore(publisher.skill_sources)
-        install_binaries("ryvz")
+        install_binaries("ryvz", orchestrator=team)
     elif args == ["last30days"]:
         install_skills("last30days", launcher=True)
     elif len(args) == 2 and args[0] == "skill":

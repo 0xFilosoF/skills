@@ -1,10 +1,10 @@
 [package]
 name = "ryvz"
-version = "0.2.0-rc.1"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.94"
 resolver = "3"
-description = "Version and install project skills for coding agents"
+description = "Coordinate project skills, run checked workflows and deliver reviewed changes"
 license = "MIT"
 repository = "https://github.com/0xFilosoF/skills"
 readme = "README.md"

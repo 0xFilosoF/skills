@@ -1,15 +1,15 @@
 # Try ryvz
 
 Start each example in the root of the skills repository after
-[installing ryvz](../README.md#experimental-cli). Each block uses a temporary
+[installing ryvz](../README.md#ryvz-cli). Each block uses a temporary
 directory and leaves your shell in the original checkout.
 
 ## Follow a task through review
 
-Try [a theatre FAQ](../docs/flow.md#try-it-in-a-minute) from this checkout.
-The [starter plan](flow/faq.toml) and [local adapter](flow/faq.mjs) exercise
-parallel writing, a review correction and file verification without a
-service. Change the venue and see which owner has to work again.
+Try [a theatre FAQ](../docs/flow.md#try-it-in-a-minute) with
+`ryvz flow example --export demo`. The [original v1 plan](flow/faq.toml)
+and [local adapter](flow/faq.mjs) are also available with `--v1`.
+Change the venue in that example and see which owner has to work again.
 
 The [PDF project](pdf-team/README.md) starts with one short request, approved
 product rules and a conflicting draft. [Replay the original change and repair](../tests/pdf/README.md#offline-checks)
@@ -130,7 +130,7 @@ named groups without defining roles. Start from it to customize the members.
   cd "$project"
   ryvz preview
   ryvz lock
-  ryvz bundles
+  ryvz bundle
   ryvz why code-review
 )
 ```

@@ -130,6 +130,8 @@ file = "{self.tracker}"
 
 
 def parity(host):
+    profile = json.loads(sp.check_output([BIN, "tools", "--json"], cwd=host.root))
+    assert profile["orchestrator"] and profile["isolation_supported"] and not profile["isolation_probed"]
     host.update(issue(), issue(), issue(432), issue(433, claimed=True), issue(434, approved=False),
                 issue(435, blocked_by="QZ-431"), issue(436, existing_pr=True), issue(437, state="Done"),
                 issue(438, route="other"), issue(439, labels=[]))

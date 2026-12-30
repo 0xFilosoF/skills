@@ -256,7 +256,7 @@ impl Plan {
             self.changes.len()
         ))?;
         if self.project.agents.contains("claude-code") {
-            eprintln!("Claude Code: review 'ryvz adapter claude-code' for optional project links.");
+            eprintln!("Review 'ryvz hooks links claude-code' for optional project links.");
         }
         Ok(self.project)
     }

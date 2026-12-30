@@ -170,6 +170,11 @@ test "$1 $2 $3" = "install --locked --root"
 test "$4" = "$RYVZ_PREFIX"
 test "$5" = --path
 if [ "$6" = "$PWD" ]; then
+    if [ "$#" = 8 ]; then
+        test "$7 $8" = "--features orchestrator"
+        echo "ryvz orchestrator" >> "$RYVZ_PREFIX/built"
+        exit 0
+    fi
     test "$#" = 6
     name=ryvz
 else
@@ -200,6 +205,12 @@ echo "$name ${9:-default}" >> "$RYVZ_PREFIX/built"
     env.pop("FAIL_BUILD")
     install("rtk-core")
     assert built.read_text().splitlines()[-1] == "rtk --no-default-features"
+    install("ryvz", "--features", "invalid", ok=False)
+    if sys.platform == "linux" and os.uname().machine in {"x86_64", "aarch64"}:
+        install("ryvz", "--features", "orchestrator")
+        assert built.read_text().splitlines()[-1] == "ryvz orchestrator"
+    else:
+        install("ryvz", "--features", "orchestrator", ok=False)
     built.unlink()
 
     skills = Path(env["RYVZ_USER_SKILLS"])

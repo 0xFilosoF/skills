@@ -50,7 +50,7 @@ pub(super) fn choose(publisher: &Publisher, selection: &mut Selection) -> Result
     let mut agents = multiselect("Agents").max_rows(8);
     for id in publisher.agents.keys() {
         let hint = if id == "claude-code" {
-            "Optional links via ryvz adapter claude-code"
+            "Optional links via ryvz hooks links claude-code"
         } else {
             ""
         };

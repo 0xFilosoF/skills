@@ -4,7 +4,7 @@ A collection of agent skills for code review, design discussions, product
 discovery, marketing, delivery and research. Pick one skill or use **ryvz**
 to share procedures, prepare prompts and keep work current through review.
 
-[Quick start](#quick-start) · [Available skills](#available-skills) · [Install for your user](#install-for-your-user) · [Experimental CLI](#experimental-cli) · [Contributing](CONTRIBUTING.md)
+[Quick start](#quick-start) · [Available skills](#available-skills) · [Install for your user](#install-for-your-user) · [ryvz CLI](#ryvz-cli) · [Contributing](CONTRIBUTING.md)
 
 ## Quick start
 
@@ -111,10 +111,21 @@ Agent hooks, provider credentials and optional research integrations remain
 separate. Run `./install.sh help` for individual installs and see the
 [tool notes](docs/cli.md#tool-installation) for build details.
 
-## Experimental CLI
+<a id="experimental-cli"></a>
 
-> **Work in progress.** `ryvz` lets teams share how an agent should approach
-> a task. Try it in a disposable project. Commands and file formats may change.
+## ryvz CLI
+
+**ryvz 0.2.0** coordinates repeatable work across roles. A team versions
+the procedures, owners and acceptance checks in its project. A local
+flow can deliver verified files. A Linux service can follow a ticket
+through review while the team works in its existing board and GitHub.
+
+| What the team needs | Start here |
+| --- | --- |
+| Choose skills or prepare one handoff | `ryvz index` and `ryvz prompt` |
+| Run a checked process and repair failed work | `ryvz flow example --export demo` and the [Flow guide](docs/flow.md) |
+| Handle tickets, review and delivery | [Configure the optional Linux service](docs/native-orchestration.md) |
+| Check which capabilities are installed | `ryvz tools` or `ryvz tools --json` |
 
 Start with an outcome. For example, ask your agent to **prepare a prompt for
 the next session to propose pricing tiers from a product brief**. The entry
@@ -127,7 +138,7 @@ A **bundle** groups skills. A **role** describes when the agent might use
 them. The `engineering` role includes the `review` bundle, `grill-me` and
 `evidence-driven-engineering`. Use `--roles product,marketing` for both
 collections or `--bundles publishing` for writing and editing.
-Run `ryvz bundles` to see all six groups. The CLI and the user installer resolve `[requires]`
+Run `ryvz bundle` to see all six groups. The CLI and the user installer resolve `[requires]`
 automatically.
 
 From this checkout, build with Rust 1.94+ and a native linker.
@@ -161,9 +172,9 @@ reopens the affected tasks and rejects replies based on superseded inputs.
 A reviewer can return specific corrections to their owners. An independent
 checkout can then verify the exact files that passed review.
 
-Try the [five-step FAQ run](docs/flow.md#try-it-in-a-minute) with two
-parallel authors, one correction and a local test. It needs no model,
-hooks or openctx. The [combined delivery trial](docs/flow-trial.md)
+The [one-minute example](docs/flow.md#try-it-in-a-minute) runs two
+authors in parallel with Node 24. It needs no model, hooks or openctx.
+The [combined delivery trial](docs/flow-trial.md)
 uses the same CLI for code, tests, help, a launch audience and review.
 Teams supply the plan and their own checks.
 

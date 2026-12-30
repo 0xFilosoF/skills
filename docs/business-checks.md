@@ -54,7 +54,7 @@ revenue, saved time or a statistically reliable change in model quality.
    should yield 1. Check both sides of UTC midnight. A successful lookup
    alone scores no credit for the review.
 5. Run the [offline delivery and portable review](../tests/flow/README.md).
-   Try the [FAQ example](flow.md#try-it-in-a-minute) with a different
+   Try the [v1 FAQ example](flow.md#run-the-original-v1-example) with a different
    venue and confirm only the dependent work reopens.
 
 ## Next priorities
