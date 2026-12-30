@@ -11,7 +11,9 @@ The project uses GitHub Releases. Registry publication is disabled in
    `scripts/verify.sh` and `scripts/artifact.sh`. The last check builds from a
    source archive in a temporary directory, restores locked sources, installs
    into a temporary prefix, exercises `init`, `doctor` and `sync`, then
-   submits a task and verifies its exported files. Its local
+   submits a task and verifies its exported files. It also runs the checked
+   FAQ with Node 24, rejects the obsolete 30-day answer, verifies the repair
+   and reopens the check after a test change. Its local
    archive and checksum go to `target/dist/`.
 2. Set the intended `package.version` in Cargo.toml and the version in the
    [Antigravity plugin](../hooks/antigravity/plugin.json). Update Cargo.lock,

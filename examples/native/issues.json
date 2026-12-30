@@ -1,0 +1,14 @@
+[
+  {
+    "tenant": "demo",
+    "uuid": "demo-431",
+    "issue": "QZ-431",
+    "state": "Todo",
+    "owner": "Web",
+    "route": "chart",
+    "report": "Reject a delayed tick from A after switching A to B to A.",
+    "priority": 1,
+    "approved": true,
+    "labels": ["ryvz-ready"]
+  }
+]

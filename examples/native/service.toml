@@ -1,0 +1,25 @@
+schema = 1
+
+[project]
+repository = "demo/web"
+checkout = "/var/lib/ryvz-demo/project"
+trusted_ref = "refs/heads/main"
+adapter = "/var/lib/ryvz-demo/team"
+adapter_sha256 = "sha256:REPLACE_WITH_REVIEWED_DIGEST"
+
+[routes.chart]
+plan = "plans/chart-checked.toml"
+paths = ["src/chart/**"]
+write_scopes = ["web/chart-stream"]
+implementation_task = "code"
+checker = "/usr/bin/python3"
+checker_args = ["qa/chart.py"]
+
+[service]
+state_dir = "/var/lib/ryvz-demo/state"
+max_active_issues = 1
+poll_seconds = 2
+
+[tracker]
+kind = "file"
+file = "/var/lib/ryvz-demo/issues.json"

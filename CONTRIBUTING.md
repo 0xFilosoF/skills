@@ -61,6 +61,14 @@ native skills client, cache `skills@1.12.2` with
 `npm_config_ignore_scripts=true DISABLE_TELEMETRY=1 npx --yes skills@1.12.2 --version`
 and run `RYVZ_TEST_NPX=1 scripts/verify.sh`. Its Git mirror runs on loopback.
 
+The [checked plan tests](tests/flow/README.md#require-the-named-cases)
+are offline. On Linux the verification script also runs the SQLite ownership
+and tracker tests. On a disposable host with working Bubblewrap, Python,
+system Node and unprivileged user namespaces, set `RYVZ_TEST_ISOLATION=1`
+to run the [native pilot tests](docs/native-orchestration.md#verify-the-pilot).
+This includes a real foreground supervisor against a local file tracker.
+Use a separate `CARGO_TARGET_DIR` if another test suite is using the binary.
+
 ## Send a change
 
 - Keep the [two manifest formats](docs/adr/0002-manifests.md) separate. Check

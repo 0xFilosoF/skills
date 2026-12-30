@@ -165,8 +165,19 @@ Try the [five-step FAQ run](docs/flow.md#try-it-in-a-minute) with two
 parallel authors, one correction and a local test. It needs no model,
 hooks or openctx. The [combined delivery trial](docs/flow-trial.md)
 uses the same CLI for code, tests, help, a launch audience and review.
-Teams supply the plan and their own checks. Only `flow run` launches a
-worker program explicitly named on the command line.
+Teams supply the plan and their own checks.
+
+For the proposed **0.2.0-rc.2**, try the [checked FAQ](docs/flow.md#require-independent-checks).
+An author starts with a 30-day answer. A separate checker enforces the
+14-day policy. Only that author repeats. Final review receives both corrected
+texts and the results of the two named cases. Run `scripts/checked.sh`
+with the new CLI on PATH to reproduce the rejection, repair and export.
+
+Plan v2 is opt-in. Existing v1 flows keep their original contract. The
+[Linux team pilot](docs/native-orchestration.md) adds isolated adapters and
+an optional foreground service. Ordinary projects need no service, tracker
+account or model. See the [candidate proposal](docs/adr/0005-checked-flows.md)
+for release scope and limitations.
 
 See the [workflow checks and priorities](docs/business-checks.md),
 [comparison with plain skills](docs/pdf-trial.md),
