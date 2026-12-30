@@ -33,6 +33,7 @@ if [[ "${RYVZ_TEST_ISOLATION:-0}" == 1 || -n "${RYVZ_TEST_OPENBOARD:-}" ]]; then
     python3 tests/isolated.py
     cargo build --locked --features orchestrator
     python3 tests/orchestrator.py
+    python3 tests/delivery.py
     if [[ -n "${RYVZ_TEST_OPENBOARD:-}" ]]; then
         python3 tests/openboard.py
     fi

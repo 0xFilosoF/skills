@@ -2,11 +2,13 @@ query Queue($slug: String!, $after: String) {
   organization { id }
   projects(filter: { slugId: { eq: $slug } }, first: 2) {
     nodes {
+      id
       issues(first: 50, after: $after) {
         pageInfo { hasNextPage endCursor }
         nodes {
           id identifier title description priority createdAt
-          state { name }
+          state { id name }
+          team { id }
           assignee { id }
           labels(first: 50) { pageInfo { hasNextPage } nodes { name } }
           attachments(first: 50) { pageInfo { hasNextPage } nodes { url } }

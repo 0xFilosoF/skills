@@ -12,6 +12,8 @@ The [eight-role launch](team-trial.md) tests concurrent writes and changes
 to an approved rule during delivery.
 The [combined trial](flow-trial.md) uses the CLI to catch a changed
 contact decision and return a failed implementation to its author.
+The [ticket delivery test](delivery.md#verify-and-recover) follows one
+card from an authorized brief through developer review and closure.
 
 ## What we observed
 
@@ -21,6 +23,7 @@ revenue, saved time or a statistically reliable change in model quality.
 
 | Task | Acceptance check | Observed result |
 | --- | --- | --- |
+| Process a bug from a board and incorporate developer feedback | Keep one ticket and one PR. Require approval of the revised commit after a restart. | In a local replay, Linear moved the card to Rework, back to review and then Done. Two real Git pushes went to a disposable remote. Simulated GitHub and Linear responses included lost acknowledgements. Approval of the old commit left the PR open. |
 | Change consent while two replies are being prepared | Keep C covered, suppress contact with C and preserve unrelated work. | Three live runs each rejected two stale replies. Only A and E remained on the final list. |
 | Correct a defect and deliver the exact reviewed application | Route failures to engineering, rerun QA and verify the four files in a clean checkout. | All three runs repaired five date failures. The last [patch](../tests/flow/accepted.patch) passed 20 application tests and 13 independent checks. One altered byte failed verification. |
 | Prepare a pricing prompt from a [brief](../examples/pricing-brief.md) | Choose product and pricing. Keep Free and the billing unit. Flag the unapproved discount. Produce only a prompt. | The agent kept monthly billing per workspace, separated assumptions from decisions and asked for a way to test the split. A mismatched build interrupted role inspection in the first run. |

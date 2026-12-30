@@ -13,7 +13,14 @@ use {
     },
     anyhow::{Context, Result, ensure},
     serde_json::{Value, json},
-    std::{collections::BTreeMap, sync::Arc, time::Duration},
+    std::{
+        collections::BTreeMap,
+        sync::{
+            Arc,
+            atomic::{AtomicBool, Ordering},
+        },
+        time::Duration,
+    },
     tokio::{
         net::UnixListener,
         signal::unix::{SignalKind, signal},
@@ -48,6 +55,9 @@ struct Supervisor {
     config: Arc<Config>,
     tx: mpsc::Sender<Message>,
     active: BTreeMap<String, Live>,
+    delivering: BTreeMap<String, Arc<AtomicBool>>,
+    reported: BTreeMap<String, String>,
+    publishers: Arc<Semaphore>,
     intake: Intake,
 }
 
@@ -66,6 +76,9 @@ pub(super) async fn run(config: Arc<Config>, db: Db, listener: UnixListener) -> 
         db,
         tx: tx.clone(),
         active: BTreeMap::new(),
+        delivering: BTreeMap::new(),
+        reported: BTreeMap::new(),
+        publishers: Arc::new(Semaphore::new(config.settings.max_active_issues)),
         intake: Intake::default(),
     };
     let mut term = signal(SignalKind::terminate())?;
@@ -118,7 +131,7 @@ pub(super) async fn run(config: Arc<Config>, db: Db, listener: UnixListener) -> 
     supervisor.suspend("queued").await?;
     let grace = Duration::from_secs(config.settings.shutdown_grace_seconds);
     let drain = async {
-        while !supervisor.active.is_empty() {
+        while !supervisor.active.is_empty() || !supervisor.delivering.is_empty() {
             supervisor
                 .handle(rx.recv().await.context("lost dispatch channel")?)
                 .await?;
@@ -139,6 +152,9 @@ pub(super) async fn run(config: Arc<Config>, db: Db, listener: UnixListener) -> 
 impl Supervisor {
     async fn suspend(&mut self, state: &'static str) -> Result<()> {
         self.intake = Intake::default();
+        for cancel in self.delivering.values() {
+            cancel.store(true, Ordering::Release);
+        }
         for key in self.active.keys().cloned().collect::<Vec<_>>() {
             self.stop(&key, state).await?;
         }
@@ -146,6 +162,9 @@ impl Supervisor {
     }
 
     async fn stop(&mut self, key: &str, state: &'static str) -> Result<()> {
+        if let Some(cancel) = self.delivering.get(key) {
+            cancel.store(true, Ordering::Release);
+        }
         let Some(live) = self.active.get_mut(key) else {
             return self.db.stop(key, state).await;
         };
@@ -178,9 +197,15 @@ impl Supervisor {
         Ok(())
     }
 
-    async fn reconcile(&mut self, base: &str, issues: Vec<Issue>) -> Result<()> {
+    async fn reconcile(&mut self, base: &str, mut issues: Vec<Issue>) -> Result<()> {
         self.db.recover(false).await?;
+        self.db.attach(&self.config, base, &mut issues).await?;
         self.intake = Intake::new(&self.config, base, &issues)?;
+        for (key, cancel) in &self.delivering {
+            if !self.intake.contains(key) {
+                cancel.store(true, Ordering::Release);
+            }
+        }
         let latest: BTreeMap<_, _> = issues.iter().map(|issue| (issue.key(), issue)).collect();
         for key in self.active.keys().cloned().collect::<Vec<_>>() {
             let live = &self.active[&key];
@@ -197,26 +222,121 @@ impl Supervisor {
         for issue in &issues {
             let key = issue.key();
             let excluded = self.config.exclusion(issue);
-            if self.active.contains_key(&key) {
+            if self.active.contains_key(&key) || self.delivering.contains_key(&key) {
                 continue;
             }
             self.db.observe(issue, base, &self.config).await?;
             if let Some(reason) = excluded
                 && self.db.available(&key).await?
             {
+                // A tracker may link our PR and park the issue before GitHub's
+                // create response arrives. Permit discovery only. No grant,
+                // tracker update or remote mutation can use this snapshot.
+                if matches!(reason, "existing_pr" | "ineligible_state")
+                    && issue.delivery.as_ref().is_some_and(|j| j.discover())
+                    && let Some(task) = self.db.delivery_task(&self.config, issue, base).await?
+                {
+                    self.publish(key, task);
+                    continue;
+                }
                 self.db.exclude(&key, reason).await?;
             }
         }
-        for issue in issues {
+        for issue in &issues {
             let key = issue.key();
-            if !self.intake.contains(&key) || self.active.contains_key(&key) {
+            if !self.intake.contains(&key)
+                || self.active.contains_key(&key)
+                || self.delivering.contains_key(&key)
+            {
                 continue;
             }
-            if let Some(generation) = self.db.claim(&self.config, &issue).await? {
-                self.start(issue, base.into(), generation);
+            if let Some(task) = self.db.delivery_task(&self.config, issue, base).await? {
+                self.publish(key, task);
+            } else if let Some(generation) = self.db.claim(&self.config, issue).await? {
+                self.start(issue.clone(), base.into(), generation);
             }
         }
+        if self.config.tracker.reports_progress() {
+            self.report(base, issues).await?;
+        }
         Ok(())
+    }
+
+    async fn report(&mut self, base: &str, issues: Vec<Issue>) -> Result<()> {
+        let stall = self.config.settings.no_progress_seconds;
+        self.reported.retain(|key, _| self.intake.contains(key));
+        for issue in issues {
+            let key = issue.key();
+            if !self.intake.contains(&key) || self.delivering.contains_key(&key) {
+                continue;
+            }
+            let row = &self
+                .db
+                .list(Some(&issue.issue), stall, &self.intake)
+                .await?[0];
+            let Some(note) = super::status::note(row) else {
+                continue;
+            };
+            let stamp = crate::hash::hash_bytes(note.as_bytes());
+            if self.reported.get(&key) == Some(&stamp) {
+                continue;
+            }
+            let started = row["generation"].as_i64().is_some_and(|n| n > 0);
+            let cancel = Arc::new(AtomicBool::new(false));
+            self.delivering.insert(key.clone(), cancel.clone());
+            let capacity = self.publishers.clone();
+            let config = self.config.clone();
+            let base = base.to_owned();
+            let tx = self.tx.clone();
+            tokio::spawn(async move {
+                let _permit = capacity.acquire().await;
+                let result = tokio::task::spawn_blocking(move || -> Result<String> {
+                    ensure!(!cancel.load(Ordering::Acquire), "report canceled");
+                    let fresh = config
+                        .tracker
+                        .read()?
+                        .into_iter()
+                        .find(|row| row.key() == issue.key())
+                        .context("ticket missing")?;
+                    ensure!(
+                        issue.refreshed(&config, fresh.clone())?
+                            && workspace::base(&config)? == base
+                            && !cancel.load(Ordering::Acquire),
+                        "report superseded"
+                    );
+                    config.tracker.progress(&fresh, &note, started)?;
+                    Ok(stamp)
+                })
+                .await;
+                let _ = tx
+                    .send(Message::Reported {
+                        key,
+                        stamp: result.ok().and_then(Result::ok),
+                    })
+                    .await;
+            });
+        }
+        Ok(())
+    }
+
+    fn publish(&mut self, key: String, task: super::delivery::Task) {
+        self.reported.remove(&key);
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.delivering.insert(key.clone(), cancel.clone());
+        let capacity = self.publishers.clone();
+        let config = self.config.clone();
+        let tx = self.tx.clone();
+        tokio::spawn(async move {
+            let _permit = capacity.acquire().await;
+            let journal = if cancel.load(Ordering::Acquire) {
+                None
+            } else {
+                tokio::task::spawn_blocking(move || Box::new(task.run(&config, &cancel)))
+                    .await
+                    .ok()
+            };
+            let _ = tx.send(Message::Delivered { key, journal }).await;
+        });
     }
 
     fn start(&mut self, issue: Issue, base: String, generation: i64) {
@@ -262,6 +382,20 @@ impl Supervisor {
 
     async fn handle(&mut self, message: Message) -> Result<()> {
         match message {
+            Message::Reported { key, stamp } => {
+                self.delivering.remove(&key);
+                if let Some(value) = stamp {
+                    self.reported.insert(key, value);
+                } else {
+                    tracing::warn!("tracker progress update deferred");
+                }
+            }
+            Message::Delivered { key, journal } => {
+                self.delivering.remove(&key);
+                if let Some(journal) = journal {
+                    self.db.save_delivery(&key, &journal).await?;
+                }
+            }
             Message::Spawned {
                 key,
                 generation,
@@ -302,7 +436,7 @@ impl Supervisor {
                 actor,
                 reply,
             } => {
-                let result=self.command(command,after,actor,refreshed).await
+                let result=self.command(command,after,actor,refreshed.map(|value| *value)).await
                     .map_err(|_|"unknown issue or unavailable action. Check work show and the current request");
                 let _ = reply.send(result);
             }
@@ -411,6 +545,7 @@ impl Supervisor {
         use WorkCommand::*;
         let stall = self.config.settings.no_progress_seconds;
         let name = match &command {
+            Submit { .. } => anyhow::bail!("submission is a host operation"),
             List { .. } => return self.db.list(None, stall, &self.intake).await,
             Show { issue, .. }
             | Events { issue, .. }
@@ -422,8 +557,14 @@ impl Supervisor {
         };
         let key = self.db.identity(&name).await?;
         if matches!(command, Approve { .. } | Resume { .. }) {
-            let (base, issue) = refreshed.context("no fresh tracker authorization")?;
-            ensure!(issue.key() == key, "identity changed");
+            let (base, mut issue) = refreshed.context("no fresh tracker authorization")?;
+            self.db
+                .attach(&self.config, &base, std::slice::from_mut(&mut issue))
+                .await?;
+            ensure!(
+                issue.key() == key && self.config.exclusion(&issue).is_none(),
+                "identity or eligibility changed"
+            );
             if let Some(live) = self.active.get(&key) {
                 ensure!(
                     live.base == base && live.issue.same_assignment(&issue),
@@ -470,7 +611,7 @@ impl Supervisor {
                     .await?;
                 }
             }
-            List { .. } => unreachable!(),
+            List { .. } | Submit { .. } => unreachable!(),
         }
         Ok(json!({"issue":name,"acknowledged":true}))
     }

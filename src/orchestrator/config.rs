@@ -81,6 +81,7 @@ pub(super) struct Config {
     pub settings: Settings,
     pub host: Host,
     pub tracker: Tracker,
+    pub delivery: Option<super::delivery::Settings>,
     pub checkout: PathBuf,
     pub repository: String,
     pub trusted_ref: String,
@@ -92,6 +93,11 @@ impl Config {
         let mut host = Host::load(&file)?;
         let settings = Settings::read(host.service.take())?;
         let tracker = Tracker::parse(host.tracker.take())?;
+        let delivery = host
+            .delivery
+            .take()
+            .map(|value| super::delivery::Settings::parse(value, &host))
+            .transpose()?;
         ensure!(!host.routes.is_empty(), "no reviewed routes configured");
         let project = &host.project;
         let checkout = project
@@ -156,6 +162,7 @@ impl Config {
             settings,
             host,
             tracker,
+            delivery,
             checkout,
             repository,
             trusted_ref,

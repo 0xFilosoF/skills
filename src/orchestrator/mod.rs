@@ -2,6 +2,7 @@
 
 mod config;
 mod db;
+mod delivery;
 mod grants;
 mod job;
 mod lifecycle;
@@ -54,9 +55,17 @@ enum Message {
         generation: i64,
         result: job::ResultKind,
     },
+    Delivered {
+        key: String,
+        journal: Option<Box<delivery::Journal>>,
+    },
+    Reported {
+        key: String,
+        stamp: Option<String>,
+    },
     Operator {
         command: WorkCommand,
-        refreshed: Option<(String, tracker::Issue)>,
+        refreshed: Option<Box<(String, tracker::Issue)>>,
         after: i64,
         actor: u32,
         reply: oneshot::Sender<Result<Value, &'static str>>,
@@ -91,6 +100,20 @@ fn check_directory(root: &Path) -> Result<()> {
 }
 
 pub(crate) fn work(file: PathBuf, command: WorkCommand) -> Result<()> {
+    if let WorkCommand::Submit {
+        id,
+        owner,
+        route,
+        file: brief,
+    } = command
+    {
+        let config = Config::load(file)?;
+        ensure!(config.host.routes.contains_key(&route), "unknown route");
+        let ticket = config
+            .tracker
+            .submit(&id, &owner, &route, &source::text(&brief)?)?;
+        return Ok(cli::write_line(serde_json::to_string_pretty(&ticket)?)?);
+    }
     let socket = Settings::socket(&file)?;
     check_directory(socket.parent().context("missing service directory")?)
         .context("service unavailable")?;
@@ -155,15 +178,17 @@ async fn inspect(config: &Config) -> Result<()> {
             "required_policies":route.required_policies,
         }));
     }
-    let issues = config.tracker.read()?;
-    let intake = tracker::Intake::new(config, &base, &issues)?;
+    let mut issues = config.tracker.read()?;
     let root = &config.settings.state_dir;
     let ownership = if check_directory(root).is_ok() && root.join("state.sqlite3").is_file() {
         match Db::open(root, true).await {
-            Ok(mut db) => db
-                .list(None, config.settings.no_progress_seconds, &intake)
-                .await
-                .ok(),
+            Ok(mut db) => {
+                db.attach(config, &base, &mut issues).await?;
+                let intake = tracker::Intake::new(config, &base, &issues)?;
+                db.list(None, config.settings.no_progress_seconds, &intake)
+                    .await
+                    .ok()
+            }
             Err(_) => None,
         }
     } else {
@@ -178,6 +203,7 @@ async fn inspect(config: &Config) -> Result<()> {
     cli::write_line(serde_json::to_string_pretty(&json!({
         "schema":"work.preview.v1","repository":config.repository,"base":base,
         "routes":routes,"issues":candidates,"ownership":ownership.unwrap_or_else(||json!("unknown")),
+        "delivery":config.delivery.as_ref().map(delivery::Settings::preview),
         "isolation":isolation::BACKEND,"isolation_probed":false,
     }))?)?;
     Ok(())
