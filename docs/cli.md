@@ -183,6 +183,11 @@ executable to it.
 No service starts during project setup, prompt preparation or local dispatch.
 Use `serve --dry-run --config FILE` to preview intake. Use `work list --json`
 or `work show ISSUE --json` to inspect a running service.
+Use `work submit ID --route ROUTE --owner TEAM --file BRIEF` on the trusted
+host to create a reviewed file ticket, or a Linear ticket when writes are
+enabled. This operator command also works before service startup. See
+[delivery modes and the board contract](delivery.md) for the separate
+launch, review and merge decisions.
 
 ## Review an update
 

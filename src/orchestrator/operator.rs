@@ -60,10 +60,7 @@ pub(super) async fn handle(
                     .ok()?
                     .into_iter()
                     .find(|row| row.issue == ticket)?;
-                if config.exclusion(&latest).is_some() {
-                    return None;
-                }
-                Some((super::workspace::base(&config).ok()?, latest))
+                Some(Box::new((super::workspace::base(&config).ok()?, latest)))
             })
             .await?
         }
@@ -137,6 +134,12 @@ fn display(value: &Value) -> Result<()> {
     }
     if let Some(head) = value["review_head"].as_str() {
         cli::write_line(format_args!("  Review commit {head}"))?;
+    }
+    if let Some(phase) = value["delivery"]["phase"].as_str() {
+        cli::write_line(format_args!(
+            "  Delivery {phase}  {}",
+            get(&value["delivery"]["pull_request"])
+        ))?;
     }
     Ok(())
 }

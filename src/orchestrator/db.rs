@@ -10,7 +10,7 @@ use {
     std::{collections::BTreeSet, path::Path, time::Duration},
 };
 
-pub(super) struct Db(pub SqliteConnection);
+pub(super) struct Db(pub SqliteConnection, pub bool);
 
 fn overlaps(first: &str, second: &str) -> bool {
     fn contains(a: &str, b: &str) -> bool {
@@ -63,10 +63,19 @@ impl Db {
                 .execute(&mut *tx)
                 .await?;
             tx.commit().await?;
-        } else {
-            ensure!(version == 1, "unknown supervisor database schema");
         }
-        Ok(Self(conn))
+        ensure!(
+            matches!(version, 1..=2) || (version == 0 && !read_only),
+            "unknown supervisor database schema"
+        );
+        if version < 2 && !read_only {
+            let mut tx = conn.begin_with("BEGIN IMMEDIATE").await?;
+            sqlx::raw_sql(include_str!("002_delivery.sql"))
+                .execute(&mut *tx)
+                .await?;
+            tx.commit().await?;
+        }
+        Ok(Self(conn, !read_only || version == 2))
     }
 
     pub async fn event(
@@ -128,7 +137,8 @@ impl Db {
             route=excluded.route,revision=excluded.revision,base=excluded.base,contract=excluded.contract,
             launch_limit=excluded.launch_limit,retry_limit=excluded.retry_limit")
             .bind(&key).bind(&issue.issue).bind(&issue.owner).bind(&issue.route).bind(revision).bind(base).bind(&config.digest)
-            .bind(route.and_then(|r| r.max_candidates).unwrap_or(3))
+            .bind(i64::from(route.and_then(|r| r.max_candidates).unwrap_or(3))
+                + issue.delivery.as_ref().map_or(0, |j| j.spent_before_round))
             .bind(route.and_then(|r| r.max_infrastructure_retries).unwrap_or(2))
             .execute(&mut *tx).await?;
         tx.commit().await?;

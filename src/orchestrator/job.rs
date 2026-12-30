@@ -216,12 +216,15 @@ fn handoff(
     project: &Project,
     snapshot: String,
 ) -> Result<ResultKind> {
-    let head = project.candidate(config, &snapshot)?;
-    let current = config.tracker.read()?;
+    let head = project.candidate(config, &snapshot, issue.previous.as_deref())?;
+    let current = config
+        .tracker
+        .read()?
+        .into_iter()
+        .find(|i| i.key() == issue.key())
+        .context("issue missing")?;
     ensure!(
-        current
-            .iter()
-            .any(|i| i.same_assignment(issue) && config.exclusion(i).is_none()),
+        issue.refreshed(config, current)?,
         "issue changed before handoff"
     );
     ensure!(

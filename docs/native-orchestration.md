@@ -1,14 +1,13 @@
 # Run the optional Linux team pilot
 
-**Experimental proposal for 0.2.0-rc.2.** Use [local Flow](flow.md) on its
+Use [local Flow](flow.md) on its
 own for a reviewed brief. Add an isolated route for restricted adapters.
 Add the service only if a single operator needs to manage several issues.
-The [decision record](adr/0005-checked-flows.md) separates this candidate
-from the stable native orchestration target.
+The [decision record](adr/0005-checked-flows.md) explains the local checks.
 
-The pilot prepares a **local review commit**. It reads a trusted file or
-Linear project. It never writes to Linear, Discord or GitHub, pushes a
-branch, creates a pull request, sends a model request or merges a change.
+By default the service prepares a **local review commit**. It reads a
+trusted file or Linear project. Only a host that opts into
+[ticket delivery](delivery.md) can write to Linear or publish to GitHub.
 The included adapter is a deterministic offline example. No native provider
 or provider bypass profile has been certified.
 
@@ -124,7 +123,8 @@ Never put credentials in the TOML or give an adapter the service socket.
 | Issue budget | Charged before each authorized implementation launch | `max_candidates = 3`, `max_infrastructure_retries = 2`. Temporary exit 75 and timeouts use bounded backoff. Two identical findings on unchanged candidates park the issue. |
 | Service | Absolute private `state_dir` on a local disk | Defaults are `max_active_issues = 2`, `steps_per_issue = 2` and `poll_seconds = 15`. The demo starts with one issue at a time. |
 | Timers in seconds | Defaults work together | `heartbeat_seconds = 10`, `lost_contact_seconds = 45`, `no_progress_seconds = 300`, `timeout_seconds = 600`, `approval_seconds = 300` and `shutdown_grace_seconds = 30`. |
-| Tracker | One read-only source | `kind = "file"` uses an absolute JSON file. For Linear see below. |
+| Tracker | One trusted source | `kind = "file"` uses an absolute JSON file. Linear is read-only unless `tracker.linear_write` is configured. |
+| Delivery | Omit for local review | `[delivery]` enables GitHub for a list of checked routes. Manual merge is the default. |
 
 ### Rules and driver selection
 
@@ -205,8 +205,9 @@ feedback requires review again.
 {"ORGANIZATION-UUID/ISSUE-UUID":{"owner":"Web","route":"chart","revision":"sha256:REVIEWED_DIGEST"}}
 ```
 
-An assignee, an unresolved blocking relation or a linked pull request
-attachment prevents intake. Unlinked human work is invisible. The file
+An assignee, an unresolved blocking relation or an unrelated pull request
+attachment prevents intake. The service recognizes its own linked PR from
+the delivery journal. Unlinked human work is invisible. The file
 tracker is a trusted offline substitute with its own explicit `approved`
 field. Never map arbitrary remote messages to that field.
 
@@ -255,6 +256,8 @@ repairs. Changing a reviewed brief invalidates the second handoff.
 
 The test driver reads the board through JSON, checks a fixed list of
 approved briefs and atomically replaces the file tracker at each step.
+It maps a local review candidate to the Doing column, verifies the same
+commit remains current and records a separate human completion.
 It alone edits the cards. The supervisor never receives a claim key.
 Keep this single-writer fixture separate from real queues. It has no
 continuous refresh, atomic cross-store claim or recovery after a failed

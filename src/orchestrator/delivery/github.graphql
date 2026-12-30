@@ -1,0 +1,32 @@
+query Delivery($owner: String!, $repo: String!, $base: String!, $ref: String!, $branch: String!) {
+  viewer { login }
+  repository(owner: $owner, name: $repo) {
+    id nameWithOwner
+    base: ref(qualifiedName: $base) {
+      target { oid }
+      branchProtectionRule {
+        requiresStatusChecks requiresStrictStatusChecks requiredStatusCheckContexts
+        isAdminEnforced requiresApprovingReviews requiredApprovingReviewCount
+      }
+    }
+    head: ref(qualifiedName: $ref) {
+      target { oid ... on Commit { statusCheckRollup { state } } }
+    }
+    pullRequests(headRefName: $branch, first: 2, states: [OPEN, CLOSED, MERGED]) {
+      pageInfo { hasNextPage }
+      nodes {
+        id number state isDraft body author { login }
+        headRepository { id } headRefName headRefOid baseRefName
+        mergeStateStatus mergeable reviewDecision viewerCanMergeAsAdmin
+        autoMergeRequest { enabledAt } isInMergeQueue
+        latestOpinionatedReviews(first: 50) {
+          pageInfo { hasNextPage }
+          nodes {
+            id author { login } authorCanPushToRepository
+            commit { oid } state body submittedAt
+          }
+        }
+      }
+    }
+  }
+}

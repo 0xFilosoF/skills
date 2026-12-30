@@ -189,3 +189,65 @@ async fn only_a_current_owner_can_prepare_review_and_cancellation_survives_inter
     assert_eq!(count, 0);
     Ok(())
 }
+
+#[tokio::test]
+async fn queue_migration_preserves_review_and_preview_is_read_only() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let config = service(root.path())?;
+    let chart = issue(1, "one");
+    let key = chart.key();
+    let mut db = Db::open(root.path(), false).await?;
+    db.observe(&chart, "base", &config).await?;
+    let generation = db.claim(&config, &chart).await?.unwrap();
+    db.review(&key, generation, "snapshot", "head").await?;
+    sqlx::raw_sql("DROP TABLE delivery; PRAGMA user_version=1;")
+        .execute(&mut db.0)
+        .await?;
+    drop(db);
+    let intake = Intake::new(&config, "base", &[chart])?;
+    for (read_only, expected) in [(true, 1), (false, 2), (true, 2)] {
+        let mut db = Db::open(root.path(), read_only).await?;
+        let version: i64 = sqlx::query_scalar("PRAGMA user_version")
+            .fetch_one(&mut db.0)
+            .await?;
+        assert_eq!(version, expected);
+        let row = &db.list(None, 60, &intake).await?[0];
+        assert_eq!(row["review_head"], "head");
+        assert!(row["delivery"].is_null());
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM reservation")
+            .fetch_one(&mut db.0)
+            .await?;
+        assert_eq!(count, 2);
+    }
+    Ok(())
+}
+
+#[test]
+fn operator_submit_is_idempotent_and_preserves_a_revocation() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let config = service(root.path())?;
+    let submit = |report: &str| config.tracker.submit("EX-1", "web", "one", report);
+    let ticket = submit("Check the chart")?;
+    assert_eq!(ticket, submit("Check the chart\n")?);
+    assert!(submit("Replace the chart").is_err());
+    let mut rows = config.tracker.read()?;
+    assert_eq!(rows.len(), 1);
+    rows[0].approved = false;
+    fs::write(root.path().join("data.json"), serde_json::to_string(&rows)?)?;
+    assert!(submit("Check the chart").is_err());
+    assert!(!config.tracker.read()?[0].approved);
+    assert!(!ticket.to_string().contains("Check the chart"));
+    Ok(())
+}
+
+#[test]
+fn board_status_selects_operational_fields_only() -> Result<()> {
+    let row = json!({"issue":"EX-1","route":"one","state":"approval_required",
+        "active_steps":[{"role":"engineering","task":"code","agent":"private-agent"}],
+        "approval":{"task":"qa","request":"private-request"},"owner":"private-owner",
+        "next":"Decide whether to start the checker"});
+    let note = status::note(&row).unwrap();
+    assert!(note.contains("engineering") && note.contains("code") && note.contains("qa"));
+    assert!(!note.contains("private-"));
+    Ok(())
+}

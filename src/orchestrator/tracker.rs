@@ -1,9 +1,11 @@
-//! One read-only source of issue intent. Keep the token and raw brief in the parent.
+//! Keep the tracker credential and raw brief in the parent.
+
+mod write;
 
 use {
     crate::{config::Names, hash, rules::files, source},
     anyhow::{Context, Result, bail, ensure},
-    serde::Deserialize,
+    serde::{Deserialize, Serialize},
     serde_json::{Value, json},
     std::{
         collections::BTreeMap,
@@ -25,9 +27,10 @@ pub(super) struct Tracker {
     active_states: Option<Names>,
     terminal_states: Option<Names>,
     parked_states: Option<Names>,
+    linear_write: Option<write::LinearWrite>,
 }
 
-#[derive(Clone, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Issue {
     pub tenant: String,
@@ -53,6 +56,18 @@ pub(super) struct Issue {
     claimed: bool,
     #[serde(default)]
     existing_pr: bool,
+    #[serde(default)]
+    pub pull_requests: Names,
+    #[serde(skip)]
+    pub delivery: Option<super::delivery::Journal>,
+    #[serde(skip)]
+    pub previous: Option<String>,
+    #[serde(skip)]
+    pub team_id: Option<String>,
+    #[serde(skip)]
+    pub project_id: Option<String>,
+    #[serde(skip)]
+    pub state_id: Option<String>,
 }
 
 fn identifier(value: &str) -> bool {
@@ -78,6 +93,13 @@ impl Issue {
             && self.report == other.report
             && self.route == other.route
             && self.review_feedback == other.review_feedback
+    }
+
+    pub fn refreshed(&self, config: &super::Config, mut fresh: Self) -> Result<bool> {
+        if let Some(record) = &self.delivery {
+            record.attach(config, &mut fresh)?;
+        }
+        Ok(self.same_assignment(&fresh) && config.exclusion(&fresh).is_none())
     }
 
     pub fn revision(&self) -> Result<String> {
@@ -127,7 +149,7 @@ impl Intake {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Approval {
     revision: String,
@@ -145,10 +167,13 @@ impl Tracker {
             .map_err(|_| anyhow::anyhow!("invalid tracker settings"))?;
         match t.kind.as_str() {
             "file" => ensure!(
-                t.file.as_ref().is_some_and(|p| p.is_absolute()),
+                t.file.as_ref().is_some_and(|p| p.is_absolute()) && t.linear_write.is_none(),
                 "file tracker requires an absolute file"
             ),
             "linear" => {
+                if let Some(write) = &t.linear_write {
+                    write.validate()?;
+                }
                 ensure!(
                     t.project_slug.as_ref().is_some_and(|s| identifier(s))
                         && t.approval_file.as_ref().is_some_and(|p| p.is_absolute()),
@@ -186,17 +211,35 @@ impl Tracker {
         ) {
             return Some("terminal");
         }
-        if in_set(
-            &self.parked_states,
-            &["Needs Input", "Human Review", "Paused"],
-        ) || !in_set(&self.active_states, &["Todo", "In Progress", "Rework"])
+        if self
+            .linear_write
+            .as_ref()
+            .is_some_and(|write| !write.owns(issue))
+        {
+            return Some("outside_team");
+        }
+        if let Some(record) = &issue.delivery
+            && let Some(reason) = record.exclusion()
+        {
+            return Some(reason);
+        }
+        let own_review = issue.delivery.as_ref().is_some_and(|d| d.number.is_some())
+            && self.linear_write.as_ref().map_or_else(
+                || state == "Human Review",
+                |w| issue.state_id.as_ref() == Some(&w.review_state_id),
+            );
+        if !own_review
+            && (in_set(
+                &self.parked_states,
+                &["Needs Input", "Human Review", "Paused"],
+            ) || !in_set(&self.active_states, &["Todo", "In Progress", "Rework"]))
         {
             return Some("ineligible_state");
         }
         if issue.claimed {
             return Some("human_claim");
         }
-        if issue.existing_pr {
+        if issue.existing_pr || !issue.pull_requests.is_empty() {
             return Some("existing_pr");
         }
         if issue.blocked_by.is_some() {
@@ -223,6 +266,11 @@ impl Tracker {
             }
             _ => self.linear()?,
         };
+        Self::validate(&mut issues)?;
+        Ok(issues)
+    }
+
+    fn validate(issues: &mut Vec<Issue>) -> Result<()> {
         ensure!(issues.len() <= 1000, "tracker snapshot too large");
         issues.sort_by_key(|i| {
             (
@@ -234,7 +282,7 @@ impl Tracker {
         issues.dedup();
         let mut seen = Names::new();
         let mut tickets = Names::new();
-        for issue in &issues {
+        for issue in issues.iter() {
             ensure!(
                 identifier(&issue.tenant)
                     && identifier(&issue.uuid)
@@ -244,6 +292,8 @@ impl Tracker {
                     && issue.owner.len() <= 128
                     && !issue.owner.chars().any(char::is_control)
                     && issue.blocked_by.as_deref().is_none_or(identifier)
+                    && issue.pull_requests.len() <= 50
+                    && issue.pull_requests.iter().all(|s| s.len() <= 2048)
                     && issue.report.len() <= 65536
                     && issue.review_feedback.len() <= 65536,
                 "ambiguous or invalid issue identity or brief"
@@ -252,7 +302,7 @@ impl Tracker {
                 files::scan(field)?;
             }
         }
-        Ok(issues)
+        Ok(())
     }
 
     // The pinned query has no mutation field. Refuse partial data or an
@@ -262,54 +312,72 @@ impl Tracker {
             self.approval_file.as_ref().context("missing approvals")?,
         )?)
         .map_err(|_| anyhow::anyhow!("invalid approval file"))?;
-        let token = std::env::var(self.token_env.as_deref().unwrap_or("LINEAR_API_KEY"))
-            .context("missing tracker credential")?;
-        ensure!(
-            !token.is_empty() && token.bytes().all(|b| b.is_ascii_graphic()),
-            "invalid tracker credential"
-        );
         let mut after = Value::Null;
         let mut issues = Vec::new();
         for _ in 0..20 {
             let body = json!({"query":include_str!("linear.graphql"),"variables":{"slug":self.project_slug,"after":after}});
-            let mut child = Command::new("/usr/bin/curl")
-                .env_clear()
-                .current_dir("/")
-                .args([
-                    "--disable",
-                    "--silent",
-                    "--fail",
-                    "--proto",
-                    "=https",
-                    "--max-time",
-                    "15",
-                    "--max-filesize",
-                    "4194304",
-                    "--header",
-                    "@-",
-                    "--header",
-                    "Content-Type: application/json",
-                    "--data-binary",
-                ])
-                .arg(serde_json::to_string(&body)?)
-                .arg("https://api.linear.app/graphql")
-                .stdin(Stdio::piped())
-                .stderr(Stdio::null())
-                .stdout(Stdio::piped())
-                .spawn()?;
-            writeln!(
-                child.stdin.take().context("missing tracker pipe")?,
-                "Authorization: {token}"
-            )?;
-            let output = child.wait_with_output()?;
-            ensure!(output.status.success(), "Linear unavailable");
-            let page: Value = serde_json::from_slice(&output.stdout)?;
+            let page = self.request(&body)?;
+            if let Some(write) = &self.linear_write {
+                ensure!(
+                    page["data"]["projects"]["nodes"][0]["id"] == write.project_id,
+                    "Linear project does not match the reviewed write target"
+                );
+            }
             after = parse_page(&page, &approvals, &mut issues)?;
             if after.is_null() {
                 return Ok(issues);
             }
         }
         bail!("incomplete Linear pagination")
+    }
+
+    fn request(&self, body: &Value) -> Result<Value> {
+        let token = std::env::var(self.token_env.as_deref().unwrap_or("LINEAR_API_KEY"))
+            .context("missing tracker credential")?;
+        ensure!(
+            !token.is_empty() && token.bytes().all(|b| b.is_ascii_graphic()),
+            "invalid tracker credential"
+        );
+        let mut packet = tempfile::NamedTempFile::new()?;
+        serde_json::to_writer(&mut packet, body)?;
+        packet.flush()?;
+        let mut child = Command::new("/usr/bin/curl")
+            .env_clear()
+            .current_dir("/")
+            .args([
+                "--disable",
+                "--silent",
+                "--fail",
+                "--proto",
+                "=https",
+                "--max-time",
+                "15",
+                "--max-filesize",
+                "4194304",
+                "--header",
+                "@-",
+                "--header",
+                "Content-Type: application/json",
+                "--data-binary",
+            ])
+            .arg(format!("@{}", packet.path().display()))
+            .arg("https://api.linear.app/graphql")
+            .stdin(Stdio::piped())
+            .stderr(Stdio::null())
+            .stdout(Stdio::piped())
+            .spawn()?;
+        writeln!(
+            child.stdin.take().context("missing tracker pipe")?,
+            "Authorization: {token}"
+        )?;
+        let output = child.wait_with_output()?;
+        ensure!(output.status.success(), "Linear unavailable");
+        let page: Value = serde_json::from_slice(&output.stdout)?;
+        ensure!(
+            page["errors"].is_null() && page["data"].is_object(),
+            "incomplete Linear response"
+        );
+        Ok(page)
     }
 }
 
@@ -374,9 +442,19 @@ fn parse_page(
             created_at: string(row, "createdAt")?,
             blocked_by: None,
             claimed: !row["assignee"].is_null(),
-            existing_pr: nodes(&row["attachments"])?
+            existing_pr: false,
+            pull_requests: nodes(&row["attachments"])?
                 .iter()
-                .any(|a| a["url"].as_str().is_none_or(|url| url.contains("/pull/"))),
+                .map(|a| string(a, "url"))
+                .collect::<Result<Vec<_>>>()?
+                .into_iter()
+                .filter(|url| url.contains("/pull/"))
+                .collect(),
+            delivery: None,
+            previous: None,
+            project_id: projects[0]["id"].as_str().map(String::from),
+            team_id: row["team"]["id"].as_str().map(String::from),
+            state_id: row["state"]["id"].as_str().map(String::from),
         };
         for link in nodes(&row["inverseRelations"])? {
             if string(link, "type")? == "blocks"
@@ -435,7 +513,7 @@ mod tests {
         row["inverseRelations"]["nodes"] =
             json!([{"type":"blocks","issue":{"state":{"type":"started"},"identifier":"EX-2"}}]);
         parse_page(&page, &approvals, &mut issues)?;
-        assert!(!issues[2].approved && issues[2].existing_pr);
+        assert!(!issues[2].approved && !issues[2].pull_requests.is_empty());
         assert_eq!(issues[2].blocked_by.as_deref(), Some("EX-2"));
         page["data"]["projects"]["nodes"][0]["issues"]["nodes"][0]["labels"]["pageInfo"]["hasNextPage"] =
             json!(true);

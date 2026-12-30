@@ -7,7 +7,7 @@ use {
     sqlx::Row,
 };
 
-fn next(state: &str) -> &'static str {
+pub(super) fn next(state: &str) -> &'static str {
     match state {
         "running" => "Wait for the current step",
         "starting" => "Verify the controlling worktree",
@@ -16,8 +16,25 @@ fn next(state: &str) -> &'static str {
         "stalled" | "lost" => "Inspect the existing worker before recovery",
         "approval_required" => "Approve or reject the pending invocation",
         "human_review" => "Review the local commit and run project CI",
+        "waiting_merge" => "Review and merge the pull request on GitHub",
+        "waiting_review" => "Request developer review of the current head",
+        "waiting_checks" => "Wait for checks on the current head",
+        "checks_failed" => "Inspect failed checks and request changes on the current head",
+        "foreign_head" | "remote_conflict" => "Resolve remote ownership before continuing",
+        "base_changed" => "Review the new base and the outstanding pull request",
+        "protection_required" => "Verify required checks and branch protection",
+        "unavailable" => "Check host credentials and connectivity before the next poll",
+        "draft" | "ready" | "pushed" | "publishing" | "merging" | "linked" => {
+            "Wait for remote reconciliation"
+        }
+        "needs_feedback" | "changes_requested" => {
+            "Review the requested changes and approved reviewers"
+        }
+        "review_limit" | "unchanged_candidate" => "Inspect the repair and review budget",
+        "merge_blocked" => "Resolve GitHub merge requirements",
+        "rework" => "Wait for the checked revision",
         "awaiting_refresh" => "Verify the tracker, host settings and trusted base before review",
-        "terminal" | "canceled" => "No active work",
+        "terminal" | "canceled" | "merged" | "closed" => "No active work",
         "retry" => "Wait for the saved retry deadline",
         "candidate_limit" | "retry_limit" => "Review the issue budget",
         "ineligible" => "Resolve the tracker exclusion",
@@ -26,6 +43,40 @@ fn next(state: &str) -> &'static str {
         "stopping" => "Wait for confirmed shutdown",
         _ => "Inspect the problem before explicit resume",
     }
+}
+
+/// A board may show progress without receiving a brief, a grant ID or raw output.
+pub(super) fn note(row: &Value) -> Option<String> {
+    let state = row["state"].as_str()?;
+    if matches!(
+        state,
+        "ineligible" | "terminal" | "stopping" | "awaiting_refresh"
+    ) {
+        return None;
+    }
+    let mut body = format!(
+        "ryvz · {} · {}\n\n{state}",
+        row["issue"].as_str()?,
+        row["route"].as_str()?
+    );
+    for step in row["active_steps"].as_array()? {
+        let role = step["role"].as_str().unwrap_or("checker");
+        body.push_str(&format!("\n\n{role} · {}", step["task"].as_str()?));
+    }
+    if let Some(task) = row["approval"]["task"].as_str() {
+        body.push_str(&format!("\n\nOperator decision required for {task}"));
+    }
+    if let Some(ticket) = row["blocked_by"]
+        .as_str()
+        .filter(|_| state == "waiting_scope")
+    {
+        body.push_str(&format!("\n\nWaiting for {ticket}"));
+    }
+    if let Some(url) = row["delivery"]["pull_request"].as_str() {
+        body.push_str(&format!("\n\n{url}"));
+    }
+    body.push_str(&format!("\n\n{}", row["next"].as_str()?));
+    Some(body)
 }
 
 impl Db {
@@ -99,6 +150,16 @@ impl Db {
             } else {
                 &state
             };
+            let record = self.journal(&identity).await?;
+            let mut delivery = record.as_ref().map(|j| j.public()).unwrap_or_default();
+            if !delivery.is_null() && state == "awaiting_refresh" {
+                delivery["head"] = Value::Null;
+            }
+            let action = if state == "human_review" {
+                delivery["phase"].as_str().unwrap_or(state)
+            } else {
+                state
+            };
             issues.push(json!({
                 "schema":"work.status.v1", "issue":name, "owner":row.get::<String,_>("owner"),
                 "route":row.get::<String,_>("route"), "state":state,
@@ -107,7 +168,8 @@ impl Db {
                 "infrastructure_retries":row.get::<i64,_>("retries"), "retry_at":row.get::<Option<i64>,_>("retry_at"),
                 "active_steps":active,"approval":pending,"last_heartbeat_at":heartbeat,
                 "last_progress_at":progress,"last_result":last,"seconds_since_progress":progress.map(|t|(now()-t).max(0)),
-                "blocked_by":row.get::<Option<String>,_>("blocker"),"blocks":blocks,"next":next(state),
+                "blocked_by":row.get::<Option<String>,_>("blocker"),"blocks":blocks,"next":next(action),
+                "delivery":delivery,
                 "revision":row.get::<String,_>("revision"),"base":row.get::<String,_>("base"),
                 "snapshot":snapshot,"review_head":head,
             }));

@@ -37,6 +37,11 @@ pub(crate) struct Host {
         allow(dead_code)
     )]
     pub tracker: Option<toml::Value>,
+    #[cfg_attr(
+        not(all(feature = "orchestrator", target_os = "linux")),
+        allow(dead_code)
+    )]
+    pub delivery: Option<toml::Value>,
 }
 
 #[derive(Deserialize)]

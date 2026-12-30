@@ -1,8 +1,8 @@
 # 0005. Bind acceptance to checked work and keep supervision optional
 
-**Proposed for 0.2.0-rc.2** on the [RC1 baseline](https://github.com/0xFilosoF/skills/commit/8b587516622e2a25535f02f68cd455cfd095928d).
-This change is under Unreleased. Cutting a candidate, changing package and
-plugin versions together and publishing a tag require a separate release decision.
+**Accepted for checked flows** on the [RC1 baseline](https://github.com/0xFilosoF/skills/commit/8b587516622e2a25535f02f68cd455cfd095928d).
+The later [delivery contract](../delivery.md) extends the local handoff
+with optional board updates and a GitHub publisher on the trusted host.
 
 ## Why change the contract
 
@@ -82,11 +82,8 @@ suite](../native-orchestration.md#verify-the-pilot). A passing deterministic
 replay measures the implementation. A claim about model quality requires
 new independently scored runs, a live budget and the frozen test materials.
 
-The first candidate includes only the capabilities in the [pilot guide](../native-orchestration.md).
-The stable target still needs provider-specific handshakes and independent
-permission tests, a scoped tool broker, remote reconciliation, one Linear
-status comment, one tested draft PR and human branch protection. Fault-test
-lost acknowledgements and cancellation before enabling writes. Validate one
-low-risk project first. Compare 20–30 similar bugs for engineering minutes,
-review delay, rewrites, cost and seven-day reopen rates. Keep automatic
-merging, multiple hosts and a web dashboard outside this proposal.
+The [pilot guide](../native-orchestration.md) covers adapter isolation.
+Provider-specific protocols, a tool broker, multiple hosts and a dashboard
+remain outside this decision. Validate the delivery policy on a low-risk
+project first. Compare similar bugs for engineering minutes, review delay,
+rewrites, cost and seven-day reopen rates before making productivity claims.
