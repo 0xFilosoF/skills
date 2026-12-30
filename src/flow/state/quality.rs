@@ -359,10 +359,9 @@ impl State {
     }
 
     pub fn report(&self, view: &View) -> Result<Value> {
-        let q = self
-            .quality
-            .as_ref()
-            .context("report requires a version 2 flow")?;
+        let q = self.quality.as_ref().context(
+            "report requires a version 2 flow. Use flow status for v1 or start a new checked flow",
+        )?;
         let mut checks = Map::new();
         for (id, check) in &self.plan.checks {
             checks.insert(

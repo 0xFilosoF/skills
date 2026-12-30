@@ -14,9 +14,19 @@ use {
     std::io::{self, IsTerminal},
 };
 
-pub(crate) fn list(from: &str) -> Result<()> {
+pub(crate) fn list(from: &str, json: bool) -> Result<()> {
     let source = Source::resolve(from)?;
     let publisher = &source.publisher;
+    if json {
+        let value = serde_json::json!({
+            "schema":"catalog.v1",
+            "roles":publisher.definitions.roles,
+            "bundles":publisher.definitions.bundles,
+            "categories":source.categories(),
+            "agents":publisher.agents.keys().collect::<Vec<_>>(),
+        });
+        return Ok(write_line(serde_json::to_string_pretty(&value)?)?);
+    }
     for (name, role) in &publisher.definitions.roles {
         write_line(format_args!("role {name}: {}", role_summary(role)))?;
     }
@@ -98,7 +108,7 @@ pub(crate) fn run(mut selection: Selection, preview: bool) -> Result<()> {
             )?;
         }
         if interactive {
-            cliclack::outro("Verify with ryvz doctor. Explore with ryvz roles and ryvz bundles.")?;
+            cliclack::outro("Verify with ryvz doctor. Explore with ryvz index and ryvz bundle.")?;
         }
     }
     Ok(())

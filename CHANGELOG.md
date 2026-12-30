@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-31
+
+Run a repeatable process across project roles, check each deliverable and
+return a failed check to its owner. Start locally with
+`ryvz flow example --export demo`. Teams can keep their board as the
+interface and opt into the Linux service for ticket delivery.
+
 ### Added
 
 - Try [Flow plan v2](docs/flow.md#require-independent-checks) with a host-selected
@@ -27,7 +34,7 @@
   and return corrections to their owners. A trusted local adapter can run
   independent work in parallel and resume an interrupted task.
 - Require explicit acceptance fields, export reviewed files and verify
-  their exact bytes in another checkout. Try `ryvz flow example` or the
+  their exact bytes in another checkout. Try the checked FAQ or the
   [combined delivery trial](docs/flow-trial.md).
 - Select bundles with `ryvz prompt --bundles`. Set `RYVZ_FLOW` to suggest
   a flow status command in an existing hook. The hook sees no task values.
@@ -36,6 +43,20 @@
 - Compare plain skill links and ryvz in a [PDF delivery trial](docs/pdf-trial.md).
   Reproduce an incorrect quota refusal and its repair offline. Live model runs are optional.
 
+### CLI changes
+
+- Inspect the build and host tools with `ryvz tools --json`. To include
+  `serve` and `work`, use `./install.sh ryvz --features orchestrator` on
+  Linux x86-64 or arm64. Project setup starts no background service.
+- `ryvz role` and `ryvz bundle` list available entries when called without
+  an ID. The plural spellings are aliases. Use `ryvz index` for the active
+  selection and `ryvz list --json` for the publisher catalog.
+- Replace `categories` with the `categories` field of `list --json`, adding
+  `--from .` for a local publisher. Replace `adapter claude-code` with
+  `hooks links claude-code` and `route --role NAME` with `role NAME`.
+- `flow example` now prints a v2 plan. Use `--export NEW_DIR` to include
+  the worker and test sources, or `--v1` for the original starter.
+
 ### Compatibility
 
 Keep v1 flows in place. Start a new named flow for v2. Both application
@@ -43,6 +64,8 @@ schemas enforce protected input names, single-link regular files and
 sensitive output checks. Review the [trust boundaries](docs/adr/0005-checked-flows.md)
 before upgrading. The entry skill changed. Check `ryvz preview` before a
 maintainer updates the project lock and shares the matching build.
+Stop the team service and back up its private state before upgrading.
+The first writable start migrates its queue from schema 1 to 2.
 
 ## [0.1.1] - 2026-12-29
 

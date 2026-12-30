@@ -18,6 +18,28 @@ const faq = "Full refunds require at least 14 days' notice.\n"
 const policy = 'Minimum notice for a full refund in days = 14\n'
 const hash = data => 'sha256:' + createHash('sha256').update(data).digest('hex')
 
+test('the starter exports a standalone checked example and preserves the v1 adapter', t => {
+  const root = mkdtempSync(join(tmpdir(), 'ryvz-example-'))
+  t.after(() => rmSync(root, { force: true, recursive: true }))
+  assert.equal(exec(root, cli, ['flow', 'example']), plan)
+  for (const legacy of [false, true]) {
+    const name = legacy ? 'legacy' : 'checked'
+    const dir = join(root, name)
+    const args = ['flow', 'example', '--export', name, ...(legacy ? ['--v1'] : [])]
+    exec(root, cli, args)
+    assert.throws(() => exec(root, cli, args), /new directory/)
+    assert.equal(existsSync(join(dir, 'qa/refunds.mjs')), !legacy)
+    exec(dir, cli, ['init', '--minimal', '--roles', 'product,marketing,engineering'])
+    const flow = (...args) => JSON.parse(exec(dir, cli, ['flow', ...args]))
+    assert.equal(flow('validate', '--plan', 'faq.toml').version, legacy ? 1 : 2)
+    flow('start', 'tickets', '--plan', 'faq.toml')
+    const result = flow('run', 'tickets', '--jobs', '2', ...(legacy ? [] : checker), '--', node, 'work.mjs')
+    assert.equal(result.events.length, legacy ? 5 : 6)
+    if (!legacy) assert.equal(flow('report', 'tickets').snapshot, result.snapshot)
+    assert.equal(flow('check', 'tickets', '--expect', result.snapshot).snapshot, result.snapshot)
+  }
+})
+
 function project(t, contract = plan) {
   const root = mkdtempSync(join(tmpdir(), 'ryvz-checked-'))
   t.after(() => rmSync(root, { force: true, recursive: true }))
@@ -268,7 +290,7 @@ test('Q8 pin exact plan bytes separately from live input revisions and offline d
   const { snapshot } = p.run()
   const check = () => p.flow('check', 'tickets', '--expect', snapshot, '--require-plan', 'faq.toml')
   const receipt = p.flow('check', 'tickets', '--require-plan', 'faq.toml', '--expect', snapshot, '--export', 'ready')
-  for (const changed of [plan + '\n', plan.replace(', staff-window = "policy"', ''), exec(p.root,cli,['flow','example'])]) {
+  for (const changed of [plan + '\n', plan.replace(', staff-window = "policy"', ''), exec(p.root,cli,['flow','example','--v1'])]) {
     p.write('faq.toml', changed)
     assert.throws(check, /plan changed/)
   }
@@ -281,7 +303,7 @@ test('Q8 pin exact plan bytes separately from live input revisions and offline d
   assert.notEqual(next, snapshot)
   assert.throws(check, /snapshot changed/)
   assert.equal(p.flow('check', 'tickets', '--expect', next, '--require-plan', 'faq.toml').snapshot, next)
-  p.write('legacy.toml', exec(p.root, cli, ['flow', 'example']))
+  p.write('legacy.toml', exec(p.root, cli, ['flow', 'example', '--v1']))
   p.flow('start', 'legacy', '--plan', 'legacy.toml')
   assert.throws(() => p.flow('check', 'legacy', '--require-plan', 'legacy.toml'), /version 2/)
 })

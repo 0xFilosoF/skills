@@ -40,11 +40,34 @@ fn plan_file(file: &str) -> Result<String> {
     Ok(raw)
 }
 
+fn example(export: Option<&std::path::Path>, v1: bool) -> Result<()> {
+    let (plan, worker) = if v1 {
+        (
+            include_str!("../../examples/flow/faq.toml"),
+            include_str!("../../examples/flow/faq.mjs"),
+        )
+    } else {
+        (
+            include_str!("../../examples/flow/checked/faq.toml"),
+            include_str!("../../examples/flow/checked/work.mjs"),
+        )
+    };
+    let Some(dir) = export else {
+        return Ok(crate::cli::write_stdout(plan)?);
+    };
+    let mut files = vec![("faq.toml", plan), ("work.mjs", worker)];
+    if !v1 {
+        files.push((
+            "qa/refunds.mjs",
+            include_str!("../../examples/flow/checked/qa/refunds.mjs"),
+        ));
+    }
+    receipt::export(dir, files)
+}
+
 pub(crate) fn run(command: Flow) -> Result<()> {
     match command {
-        Flow::Example => Ok(crate::cli::write_stdout(include_str!(
-            "../../examples/flow/faq.toml"
-        ))?),
+        Flow::Example { export, v1 } => example(export.as_deref(), v1),
         Flow::Validate { plan, routing } => {
             let raw = plan_file(&plan)?;
             let mut state = State::new(&raw)?;

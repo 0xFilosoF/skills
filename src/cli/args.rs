@@ -11,7 +11,7 @@ const CLIENTS: [&str; 5] = ["codex", "claude-code", "opencode", "pi", "antigravi
 #[command(
     version,
     about,
-    after_help = "Start in a project with `ryvz init`. Preview a bundle with `ryvz plan --bundles review`."
+    after_help = "Start with `ryvz init`. Explore a project with `ryvz index`.\nTry a checked workflow with `ryvz flow example --export demo`.\nUse `ryvz tools` to see which capabilities this build includes."
 )]
 pub(crate) struct Cli {
     #[command(subcommand)]
@@ -32,9 +32,10 @@ pub(crate) enum Action {
         /// Use builtin, ./path, owner/repo or owner/repo@COMMIT.
         #[arg(long, default_value = "builtin")]
         from: String,
+        /// Print publisher roles, bundles, categories and agent IDs as JSON.
+        #[arg(long)]
+        json: bool,
     },
-    /// Show skill IDs grouped by category as JSON.
-    Categories,
     /// Preview manifest edits or compare with a previous project commit.
     Preview(Previous),
     /// Apply reviewed changes and update the project lock.
@@ -47,12 +48,9 @@ pub(crate) enum Action {
     Doctor,
     /// Show the source and owners of a locked skill.
     Why { id: String },
-    /// List named groups of skills in this project or the built-in source.
-    Bundles,
-    /// Inspect a bundle and its skills, including dependencies.
-    Bundle { id: String },
-    /// List available project and personal roles.
-    Roles,
+    /// List available bundles or inspect one with its skill dependencies.
+    #[command(alias = "bundles")]
+    Bundle { id: Option<String> },
     /// Show active roles, selected bundles and individual skill choices.
     Index,
     /// Prepare a local Markdown prompt for an agent in this project. Never send or run it.
@@ -61,6 +59,7 @@ pub(crate) enum Action {
     )]
     Prompt(Prompt),
     /// Run the optional Linux team supervisor in the foreground.
+    #[command(hide = !super::tools::MANAGED)]
     Serve {
         #[arg(long, default_value = "/etc/ryvz/service.toml", value_name = "FILE")]
         config: std::path::PathBuf,
@@ -68,7 +67,8 @@ pub(crate) enum Action {
         #[arg(long)]
         dry_run: bool,
     },
-    /// Inspect or control a running Linux team supervisor over its private socket.
+    /// Submit a ticket or inspect and control the Linux team supervisor.
+    #[command(hide = !super::tools::MANAGED)]
     Work {
         #[arg(
             long,
@@ -87,7 +87,7 @@ pub(crate) enum Action {
     },
     /// Coordinate local tasks, verify shared inputs and route revisions.
     #[command(
-        after_help = "Try in an empty directory\n  ryvz init --minimal --roles product,marketing,engineering\n  ryvz flow example > faq.toml\n  ryvz flow start tickets --plan faq.toml\n  ryvz flow read tickets faq\n\nUse one dispatcher per flow. A manual read does not reserve work."
+        after_help = "Try a checked example with Node 24\n  ryvz flow example --export demo\n  cd demo\n  ryvz init --minimal --roles product,marketing,engineering\n  ryvz flow start tickets --plan faq.toml\n  ryvz flow run tickets --jobs 2 --checker node --checker-arg qa/refunds.mjs -- node work.mjs\n  ryvz flow report tickets\n\nUse one dispatcher per flow. A manual read does not reserve work."
     )]
     Flow {
         /// Explicit project that owns the shared state, including from another worktree.
@@ -96,10 +96,9 @@ pub(crate) enum Action {
         #[command(subcommand)]
         command: Flow,
     },
-    /// Inspect one role or manage checkout-specific personal roles.
-    #[command(subcommand_negates_reqs = true, args_conflicts_with_subcommands = true)]
+    /// List active roles, inspect one or manage checkout-specific personal roles.
+    #[command(alias = "roles", args_conflicts_with_subcommands = true)]
     Role {
-        #[arg(required = true)]
         name: Option<String>,
         #[command(subcommand)]
         edit: Option<RoleEdit>,
@@ -110,31 +109,26 @@ pub(crate) enum Action {
         #[arg(default_value = "SKILL.md")]
         file: String,
     },
-    /// Show optional openctx and RTK installation instructions and PATH status.
-    Tools,
+    /// Show build capabilities, isolation prerequisites and optional tools.
+    Tools {
+        /// Print a machine-readable inventory without executing any tools.
+        #[arg(long)]
+        json: bool,
+    },
     /// Query an existing workspace with openctx on PATH. See `ryvz tools`.
     Context {
         #[command(subcommand)]
         command: Option<Context>,
     },
     /// Respond to a host event on stdin with the active index.
+    #[command(hide = true)]
     Hook {
         #[arg(value_parser = CLIENTS)]
         client: String,
     },
-    /// Print a hook template for review.
+    /// Print a hook template or project link commands for review.
     #[command(subcommand)]
     Hooks(Hooks),
-    /// Print optional project link commands for Claude Code.
-    Adapter {
-        #[arg(value_parser = ["claude-code"])]
-        client: String,
-    },
-    #[command(hide = true)]
-    Route {
-        #[arg(long)]
-        role: String,
-    },
 }
 
 #[derive(Subcommand, serde::Serialize, serde::Deserialize)]
@@ -228,8 +222,15 @@ pub(crate) enum RulesCommand {
 
 #[derive(Subcommand)]
 pub(crate) enum Flow {
-    /// Print a starter plan in TOML. Select the product, marketing and engineering roles.
-    Example,
+    /// Print the checked plan. Use --export for its required qa/refunds.mjs and worker.
+    Example {
+        /// Create a new directory with the plan, Node worker and any required checker.
+        #[arg(long, value_name = "NEW_DIR")]
+        export: Option<std::path::PathBuf>,
+        /// Select the original v1 plan and worker for compatibility.
+        #[arg(long)]
+        v1: bool,
+    },
     /// Resolve a plan, its locked skills, owners and cases without starting a flow.
     Validate {
         #[arg(long)]
@@ -403,7 +404,7 @@ pub(crate) struct Selection {
     /// Choose roles by ID, separated by commas.
     #[arg(long, value_delimiter = ',', value_parser = id)]
     pub roles: Vec<String>,
-    /// Select named skill groups, with or without roles. See `ryvz bundles`.
+    /// Select named skill groups, with or without roles. See `ryvz bundle`.
     #[arg(long, value_delimiter = ',', value_parser = id)]
     pub bundles: Vec<String>,
     /// Include individual skills, separated by commas.
@@ -473,6 +474,11 @@ pub(crate) enum RoleEdit {
 
 #[derive(Subcommand)]
 pub(crate) enum Hooks {
+    /// Print optional project link commands for Claude Code.
+    Links {
+        #[arg(value_parser = ["claude-code"])]
+        client: String,
+    },
     /// Write a template to stdout without changing client settings.
     Print {
         #[arg(value_parser = CLIENTS)]
@@ -536,9 +542,58 @@ mod tests {
     use {super::*, clap::CommandFactory};
 
     #[test]
+    fn public_help_tracks_the_installed_profile() {
+        fn inspect(command: &clap::Command, path: Vec<String>, leaves: &mut Vec<String>) {
+            let mut args = path.clone();
+            args.push("--help".into());
+            let err = Cli::try_parse_from(&args).err().expect("expected help");
+            assert_eq!(err.kind(), clap::error::ErrorKind::DisplayHelp, "{path:?}");
+            assert!(err.to_string().contains("Usage: ryvz"));
+            let mut child = false;
+            for sub in command.get_subcommands().filter(|cmd| !cmd.is_hide_set()) {
+                child = true;
+                let mut next = path.clone();
+                next.push(sub.get_name().into());
+                inspect(sub, next, leaves);
+            }
+            if !child {
+                leaves.push(path[1..].join(" "));
+            }
+        }
+        let cli = Cli::command();
+        let mut leaves = Vec::new();
+        inspect(&cli, vec!["ryvz".into()], &mut leaves);
+        for entry in [
+            "flow report",
+            "flow retry",
+            "list",
+            "role add",
+            "hooks links",
+            "tools",
+        ] {
+            assert!(leaves.iter().any(|name| name == entry), "{entry}");
+        }
+        for entry in ["serve", "work list", "work approve", "work reject"] {
+            assert_eq!(
+                leaves.iter().any(|name| name == entry),
+                crate::cli::tools::MANAGED,
+                "{entry}"
+            );
+        }
+        for removed in ["categories", "route", "roles", "bundles", "adapter", "hook"] {
+            assert!(
+                !cli.get_subcommands()
+                    .any(|sub| sub.get_name() == removed && !sub.is_hide_set())
+            );
+        }
+    }
+
+    #[test]
     fn command_contract() {
         Cli::command().debug_assert();
         for args in [
+            vec!["ryvz", "role"],
+            vec!["ryvz", "bundle"],
             vec!["ryvz", "role", "engineering"],
             vec!["ryvz", "role", "remove", "mine"],
             vec![
@@ -557,7 +612,9 @@ mod tests {
             vec!["ryvz", "prompt", "--task-file", "notes.md"],
             vec!["ryvz", "prompt", "--task", "a", "--task-file", "-"],
             vec!["ryvz", "prompt", "--task", "a", "--expect-policy", "b"],
-            vec!["ryvz", "role"],
+            vec!["ryvz", "route", "--role", "engineering"],
+            vec!["ryvz", "categories"],
+            vec!["ryvz", "adapter", "claude-code"],
             vec!["ryvz", "init", "--skills", "user:private"],
             vec!["ryvz", "plan", "--roles", "engineering,"],
             vec!["ryvz", "list", "--minimal"],

@@ -106,7 +106,7 @@ with tempfile.TemporaryDirectory() as tmp:
     text = dialog(project, steps(approve))
     assert "Review installation" in text and "code-review" in text and "[x]" in text
     assert "Bundle · delivery" in text and "Bundle · discovery" in text
-    assert "ryvz bundles" in text
+    assert "ryvz index and ryvz bundle" in text
     assert {p.name for p in project.iterdir()} == {"ryvz.toml", "ryvz.lock", ".agents"}
     assert {p.name for p in (project / ".agents/skills").iterdir()} == {
         "ryvz",

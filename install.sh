@@ -45,8 +45,9 @@ Individual skills (default ~/.agents/skills)
 ./install.sh skill ID                    Install a skill and its required skills
 ./install.sh last30days                  Install the research skill and its CLI launcher
 
-Experimental project setup
+Project setup
 ./install.sh ryvz                        Build and install the ryvz CLI
+./install.sh ryvz --features orchestrator  Include serve and work on Linux x86-64 or arm64
 ./install.sh hooks CLIENT                Install a user adapter for ryvz
 
 Optional tools (run ryvz tools to check PATH)

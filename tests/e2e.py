@@ -129,11 +129,23 @@ with tempfile.TemporaryDirectory() as tmp:
     version = tomllib.loads((root / "Cargo.toml").read_text())["package"]["version"]
     assert run(empty, "--version").strip() == f"ryvz {version}"
     assert "ryvz init" in run(empty, "init", "--help")
-    assert "ryvz bundles" in run(empty, "init", "--help")
+    assert "ryvz bundle" in run(empty, "init", "--help")
+    assert "ryvz flow example --export demo" in run(empty, "--help")
+    for args in (["route", "--role", "engineering"], ["categories"], ["adapter", "claude-code"]):
+        assert "removed in ryvz 0.2.0" in run(empty, *args, ok=False)
+    assert run(empty, "role") == run(empty, "roles")
+    assert run(empty, "bundle") == run(empty, "bundles")
     # Tool discovery works without a project, a checkout or executable helpers.
     bin_dir = directory("bin")
     isolated = {"PATH": str(bin_dir)}
     status = run(empty, "tools", overrides=isolated)
+    info = json.loads(run(empty, "tools", "--json", overrides=isolated))
+    assert info["schema"] == "tools.v1" and info["version"] == version
+    assert info["flow_versions"] == [1, 2] and not info["isolation_probed"]
+    assert not any(info["on_path"].values())
+    if not info["orchestrator"]:
+        for args in (["serve", "--dry-run"], ["work", "list"]):
+            assert "--features orchestrator" in run(empty, *args, ok=False)
     for tool in ("openctx", "rtk"):
         assert (
             f"{tool} (missing on PATH)" in status and f"./install.sh {tool}" in status
@@ -182,7 +194,11 @@ with tempfile.TemporaryDirectory() as tmp:
         "--skills",
         "caveman",
     )
-    assert set(json.loads(run(categorised, "categories"))) == {
+    catalog = json.loads(run(categorised, "list", "--json"))
+    assert catalog == json.loads(run(categorised, "list", "--json", "--from", str(root)))
+    assert catalog["schema"] == "catalog.v1" and "engineering" in catalog["roles"]
+    assert "review" in catalog["bundles"] and "codex" in catalog["agents"]
+    assert set(catalog["categories"]) == {
         "agents-workflow",
         "core",
         "engineering",
@@ -320,7 +336,7 @@ with tempfile.TemporaryDirectory() as tmp:
         "bundle:onboarding",
         "bundle:review",
     ]
-    assert not run(bundles, "roles").strip()
+    assert not run(bundles, "role").strip()
     assert not json.loads(run(bundles, "bundle", "review"))["roles"]
     event = '{"hook_event_name":"UserPromptSubmit"}'
     assert "skills\tcontext-terms" in json.loads(run(from_index, "hook", "pi", data=event))["context"]
@@ -375,9 +391,15 @@ with tempfile.TemporaryDirectory() as tmp:
     run(team, "init", *args, ok=False)
     assert "0 file trees changed" in run(team, "sync")
     run(team, "doctor")
+    index = run(team, "index")
+    assert "engineering\t" in index and "bundle onboarding\t" in index
+    assert "bundle market-research\t" not in index
+    policy = json.loads(run(team, "rules", "check"))
+    denied = json.loads(run(team, "rules", "explain", "fs.read", ".env"))
+    assert denied["effect"] == "deny" and denied["policy_digest"] == policy["policy_digest"]
     run(team, "lock")
     assert snapshot(team) == original
-    assert "onboarding" in json.loads(run(team, "bundles"))
+    assert "onboarding" in json.loads(run(team, "bundle"))
     assert json.loads(run(team, "role", "engineering"))["bundles"] == ["review"]
     assert json.loads(run(team, "bundle", "review")) == review
     for name in ("ryvz", "context-terms"):
@@ -392,7 +414,7 @@ with tempfile.TemporaryDirectory() as tmp:
         "role:engineering"
     }
     assert "engineering" in run(files(team) / "ryvz", "roles")
-    assert "ln -s ../../.agents/skills/ryvz" in run(team, "adapter", "claude-code")
+    assert "ln -s ../../.agents/skills/ryvz" in run(files(team) / "ryvz", "hooks", "links", "claude-code")
     for client in ["codex", "opencode", "pi", "antigravity", "claude-code"]:
         run(team, "hooks", "print", client)
         hints = [
@@ -445,6 +467,7 @@ with tempfile.TemporaryDirectory() as tmp:
         managed = workspace / ".openctx"
         managed.rename(employee / ".openctx")
         run(files(employee), "context", "check")
+        run(files(employee), "context")
         (employee / ".openctx/knowledge").rename(workspace / "knowledge")
         run(employee, "onboard", overrides=ctx)
         legacy.unlink()

@@ -231,7 +231,7 @@ plan = "plan.toml"
 
 test('the starter checks an explicit verdict and exports only pinned files into a new directory', () => temp(root => {
   exec(root,cli,['init','--minimal','--roles','product,marketing,engineering'])
-  const plan = exec(root,cli,['flow','example'])
+  const plan = exec(root,cli,['flow','example','--v1'])
   const folder = join(import.meta.dirname,'../../examples/flow')
   assert.equal(plan,readFileSync(join(folder,'faq.toml'),'utf8'))
   writeFileSync(join(root,'plan.toml'), plan)
@@ -273,7 +273,7 @@ test('the starter checks an explicit verdict and exports only pinned files into 
 
 test('v1 accepts the recorded 30/14 mismatch when a manual reviewer supplies the predicate', () => temp(root => {
   exec(root, cli, ['init', '--minimal', '--roles', 'product,marketing,engineering'])
-  writeFileSync(join(root, 'plan.toml'), exec(root, cli, ['flow', 'example']))
+  writeFileSync(join(root, 'plan.toml'), exec(root, cli, ['flow', 'example', '--v1']))
   json(root, 'start', 'legacy', '--plan', 'plan.toml')
   for (const [task, value] of Object.entries({
     faq: { text: 'Refunds require 30 days.' },

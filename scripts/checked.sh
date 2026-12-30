@@ -4,8 +4,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 project=$(mktemp -d)
 trap 'rm -rf -- "$project"' EXIT
-cp -R examples/flow/checked/. "$project/"
-cd "$project"
+ryvz flow example --export "$project/demo"
+for file in faq.toml work.mjs qa/refunds.mjs; do
+    cmp "examples/flow/checked/$file" "$project/demo/$file"
+done
+cd "$project/demo"
 
 ryvz init --minimal --roles product,marketing,engineering > /dev/null
 ryvz flow validate --plan faq.toml > graph.json
