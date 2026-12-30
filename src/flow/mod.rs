@@ -31,15 +31,30 @@ fn print(data: impl Serialize) -> Result<()> {
     Ok(())
 }
 
+fn plan_file(file: &str) -> Result<String> {
+    let raw = source::text(&prompt::project_file(file)?)?;
+    ensure!(raw.len() <= 256 * 1024, "plan exceeds 256 KiB");
+    Ok(raw)
+}
+
 pub(crate) fn run(command: Flow) -> Result<()> {
     match command {
         Flow::Example => Ok(crate::cli::write_stdout(include_str!(
             "../../examples/flow/faq.toml"
         ))?),
+        Flow::Validate { plan } => {
+            let raw = plan_file(&plan)?;
+            let mut report = State::new(input::plan(&raw)?).validate()?;
+            report["plan_digest"] = json!(crate::hash::hash_bytes(raw.as_bytes()));
+            print(report)
+        }
         Flow::Start { name, plan } => {
-            let raw = source::text(&prompt::project_file(&plan)?)?;
-            ensure!(raw.len() <= 256 * 1024, "plan exceeds 256 KiB");
-            print(Store::new(name).start(input::plan(&raw)?)?)
+            let plan = input::plan(&plan_file(&plan)?)?;
+            ensure!(
+                plan.version == 1,
+                "version 2 is available for validation only"
+            );
+            print(Store::new(name).start(plan)?)
         }
         Flow::Status { name } => {
             let status =

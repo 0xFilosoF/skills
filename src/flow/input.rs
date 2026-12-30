@@ -22,6 +22,11 @@ pub(super) fn plan(raw: &str) -> Result<Plan> {
     let invalid = |e: toml::de::Error| anyhow::anyhow!("invalid plan: {}", e.message());
     let data: toml::Value = toml::from_str(raw).map_err(invalid)?;
     ensure!(
+        data.get("version").and_then(toml::Value::as_integer) != Some(1)
+            || data.get("checks").is_none(),
+        "checks require flow version 2"
+    );
+    ensure!(
         check(&data),
         "use integers or quoted decimals, quote dates and avoid reserved JSON keys"
     );

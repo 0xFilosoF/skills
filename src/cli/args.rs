@@ -116,6 +116,11 @@ pub(crate) enum Action {
 pub(crate) enum Flow {
     /// Print a starter plan in TOML. Select the product, marketing and engineering roles.
     Example,
+    /// Resolve a plan, its locked skills, owners and cases without starting a flow.
+    Validate {
+        #[arg(long)]
+        plan: String,
+    },
     /// Validate and start a named flow from a project-relative TOML plan.
     Start {
         #[arg(value_parser = id)]

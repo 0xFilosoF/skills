@@ -69,6 +69,7 @@ pub(super) struct View {
     pub status: Status,
     pub receipt: Option<Receipt>,
     ready: Map<Material>,
+    skills: Map<Names>,
 }
 
 pub(super) struct Ticket {
@@ -82,6 +83,36 @@ fn digest(value: &impl Serialize) -> Result<String> {
 }
 
 impl State {
+    pub fn validate(&self) -> Result<Value> {
+        let view = self.view()?;
+        let mut graph = Map::new();
+        let mut owners = Map::new();
+        for (key, task) in &self.plan.tasks {
+            for path in task.artifacts.values() {
+                owners.insert(path.clone(), key);
+            }
+            graph.insert(
+                key.clone(),
+                json!({
+                    "kind":"task", "needs":task.needs, "role":task.role,
+                    "skills":view.skills[key], "artifacts":task.artifacts,
+                }),
+            );
+        }
+        for (key, check) in &self.plan.checks {
+            graph.insert(
+                key.clone(),
+                json!({
+                    "kind":"check", "needs":check.needs, "cases":check.cases, "watch":check.watch,
+                }),
+            );
+        }
+        Ok(json!({
+            "version":self.plan.version, "final":self.plan.review, "graph":graph,
+            "inputs":self.versions, "owners":owners, "uncovered":[], "ready":view.status.ready,
+        }))
+    }
+
     pub fn new(plan: Plan) -> Self {
         Self {
             binding: String::new(),
@@ -118,14 +149,18 @@ impl State {
             ..Status::default()
         };
         let mut ready = Map::new();
+        let mut skills = Map::new();
         let mut sources = Sources::default();
         for key in self.plan.order()? {
-            let task = &self.plan.tasks[key];
-            let mut material = task
-                .prepare(&workspace, &self.plan.goal, &mut sources)
+            let mut material = self
+                .plan
+                .prepare(key, &workspace, &mut sources)
                 .with_context(|| format!("checking task {key}"))?;
+            if let Some(selected) = material.data["skills"].as_object() {
+                skills.insert(key.to_owned(), selected.keys().cloned().collect());
+            }
             let mut missing = Names::new();
-            for id in &task.needs {
+            for id in self.plan.needs(key) {
                 if let Some(version) = self.versions.get(id).or_else(|| status.done.get(id)) {
                     material
                         .basis
@@ -158,7 +193,7 @@ impl State {
             }
         }
         let mut receipt = None;
-        if status.done.len() == self.plan.tasks.len() {
+        if status.done.len() == self.plan.tasks.len() + self.plan.checks.len() {
             let context = digest(&(&self.nonce, &self.plan, &self.versions, &self.results))?;
             let files = self
                 .files()?
@@ -174,6 +209,7 @@ impl State {
             status,
             ready,
             receipt,
+            skills,
         })
     }
 

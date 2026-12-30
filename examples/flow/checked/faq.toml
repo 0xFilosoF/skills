@@ -1,0 +1,34 @@
+version = 2
+goal = "Prepare consistent customer and box office instructions."
+final = "review"
+max_repairs = 2
+
+[inputs]
+brief = "Update the Lyric Theatre refund policy. Do not publish."
+days = 14
+
+[tasks.faq]
+instruction = "Write the customer FAQ."
+role = "marketing"
+skills = ["writing-clearly-and-concisely"]
+needs = ["brief", "days"]
+artifacts = { text = "help/refunds.md" }
+
+[tasks.policy]
+instruction = "Write the box office rule."
+role = "product"
+skills = ["prioritize-assumptions"]
+needs = ["brief", "days"]
+artifacts = { text = "box-office.txt" }
+
+[checks.refunds]
+needs = ["days", "faq", "policy"]
+watch = ["qa/refunds.mjs"]
+cases = { customer-window = "faq", staff-window = "policy" }
+
+[tasks.review]
+instruction = "Check that both documents agree and match the brief."
+role = "engineering"
+bundles = ["review"]
+needs = ["brief", "days", "faq", "policy", "refunds"]
+accept = { approved = true }

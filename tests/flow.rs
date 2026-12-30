@@ -494,3 +494,71 @@ fn ambiguous_decisions_cannot_pass_review_or_replace_current_inputs() {
     );
     call(root, CHECK, Value::Null);
 }
+
+const CHECKED: &str = include_str!("../examples/flow/checked/faq.toml");
+
+#[test]
+fn validate_resolves_the_same_locked_graph_without_creating_state() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    let init = invoke(
+        root,
+        &[
+            "init",
+            "--minimal",
+            "--roles",
+            "product,marketing,engineering",
+        ],
+        b"",
+    );
+    assert!(init.status.success(), "{init:?}");
+    let validate = ["flow", "validate", "--plan", "plan.toml"];
+    fs::write(root.join("plan.toml"), CHECKED).unwrap();
+    fail(root, &validate);
+    fs::create_dir(root.join("qa")).unwrap();
+    fs::write(root.join("qa/refunds.mjs"), "test").unwrap();
+    let result = call(root, &validate, Value::Null);
+    assert_eq!(
+        result["graph"]["review"]["skills"],
+        json!(["code-review", "grilling"])
+    );
+    assert_eq!(
+        result["graph"]["refunds"]["cases"]["staff-window"],
+        "policy"
+    );
+    assert_eq!(result["owners"]["help/refunds.md"], "faq");
+    assert_eq!(result["uncovered"], json!([]));
+    assert!(!result.to_string().contains("Lyric Theatre"));
+    for invalid in [
+        CHECKED.replace("version = 2", "version = 1"),
+        CHECKED.replace("max_repairs = 2", "max_repairs = 11"),
+        CHECKED.replace("final = \"review\"", ""),
+        CHECKED.replace("approved = true", "approved = false"),
+        CHECKED.replace("accept = { approved = true }", ""),
+        CHECKED.replace("watch = [\"qa/refunds.mjs\"]", "watch = []"),
+        CHECKED.replace("[checks.refunds]", "[checks.faq]"),
+        CHECKED.replace("days = 14", "refunds = 14"),
+        CHECKED.replace("customer-window", "staff-window"),
+        CHECKED.replace("customer-window = \"faq\"", "customer-window = \"days\""),
+        CHECKED.replace(", staff-window = \"policy\"", ""),
+        CHECKED.replace("\"days\", \"faq\", \"policy\"]", "\"days\", \"faq\"]"),
+        CHECKED.replace(", \"refunds\"]", "]"),
+        CHECKED.replace(", \"policy\", \"refunds\"]", ", \"refunds\"]"),
+        CHECKED.replace("[\"brief\", \"days\"]", "[\"refunds\"]"),
+        CHECKED.replace("role = \"product\"", "role = \"engineering\""),
+        format!("{CHECKED}\nartifacts = {{text='accepted.md'}}"),
+        format!("{CHECKED}\n[tasks.extra]\nrole='marketing'\ninstruction='orphan'"),
+        format!(
+            "{CHECKED}\n{}",
+            (0..61)
+                .map(|id| format!("[tasks.t{id}]\nrole='marketing'\ninstruction='extra'\n"))
+                .collect::<String>()
+        ),
+    ] {
+        assert_ne!(CHECKED, invalid);
+        fs::write(root.join("plan.toml"), invalid).unwrap();
+        fail(root, &validate);
+        fail(root, START);
+        assert!(!root.join(".ryvz").exists());
+    }
+}

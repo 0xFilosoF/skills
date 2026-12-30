@@ -22,13 +22,27 @@ pub(super) struct Plan {
     #[serde(default)]
     pub inputs: Map<Value>,
     pub tasks: Map<Task>,
+    #[serde(default, rename = "final", skip_serializing_if = "Option::is_none")]
+    pub review: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_repairs: Option<u8>,
+    #[serde(default, skip_serializing_if = "Map::is_empty")]
+    pub checks: Map<Check>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Check {
+    pub needs: Names,
+    pub watch: Names,
+    pub cases: Map<String>,
 }
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Task {
     instruction: String,
-    role: Option<String>,
+    pub role: Option<String>,
     #[serde(default)]
     bundles: Names,
     #[serde(default)]
@@ -40,7 +54,7 @@ pub(super) struct Task {
     #[serde(default)]
     watch: Vec<String>,
     #[serde(default, skip_serializing_if = "Map::is_empty")]
-    artifacts: Map<String>,
+    pub artifacts: Map<String>,
     #[serde(default, skip_serializing_if = "Map::is_empty")]
     accept: Map<Value>,
     #[serde(default)]
@@ -50,21 +64,117 @@ pub(super) struct Task {
 }
 
 impl Plan {
+    pub fn needs(&self, id: &str) -> &Names {
+        match self.tasks.get(id) {
+            Some(task) => &task.needs,
+            None => &self.checks[id].needs,
+        }
+    }
+
+    fn validate_checks(&self) -> Result<()> {
+        if self.version == 1 {
+            ensure!(
+                self.review.is_none() && self.max_repairs.is_none() && self.checks.is_empty(),
+                "checks, final and max_repairs require flow version 2"
+            );
+            return Ok(());
+        }
+        ensure!(self.version == 2, "expected flow version 1 or 2");
+        ensure!(!self.checks.is_empty(), "version 2 requires checks");
+        ensure!(
+            self.max_repairs.unwrap_or(2) <= 10,
+            "max_repairs must be 0 to 10"
+        );
+        let id = self
+            .review
+            .as_deref()
+            .context("missing final review task")?;
+        let review = self.tasks.get(id).context("unknown final review task")?;
+        ensure!(
+            review.artifacts.is_empty(),
+            "final review cannot own artifacts"
+        );
+        ensure!(
+            review.accept.values().any(|value| match value {
+                Value::Bool(v) => *v,
+                Value::String(s) => !s.trim().is_empty(),
+                Value::Number(n) => n.as_u64().is_some_and(|n| n > 0),
+                _ => false,
+            }),
+            "final review requires a positive accept predicate"
+        );
+        let mut covered = Names::new();
+        for (name, check) in &self.checks {
+            ensure!(
+                valid(name) && !self.tasks.contains_key(name),
+                "invalid or conflicting check {name}"
+            );
+            ensure!(
+                !check.watch.is_empty(),
+                "check {name} must watch its test sources"
+            );
+            ensure!(!check.cases.is_empty(), "missing cases for check {name}");
+            ensure!(
+                review.needs.contains(name),
+                "final review must depend directly on check {name}"
+            );
+            for (case, owner) in &check.cases {
+                ensure!(valid(case), "invalid case ID for check {name}");
+                ensure!(
+                    check.needs.contains(owner) && self.tasks.contains_key(owner) && owner != id,
+                    "case {name}/{case} must target a direct author dependency"
+                );
+                covered.insert(owner.clone());
+            }
+        }
+        let mut uncovered = Vec::new();
+        for (owner, task) in &self.tasks {
+            if !task.artifacts.is_empty() {
+                ensure!(
+                    review.needs.contains(owner),
+                    "final review must depend directly on owner {owner}"
+                );
+                if !covered.contains(owner) {
+                    uncovered.extend(task.artifacts.values().cloned());
+                }
+            }
+        }
+        ensure!(
+            uncovered.is_empty(),
+            "uncovered outputs: {}",
+            uncovered.join(", ")
+        );
+        Ok(())
+    }
+
     /// A finite DAG makes every unfinished task either ready or waiting on a known owner.
     pub fn order(&self) -> Result<Vec<&str>> {
-        ensure!(self.version == 1, "expected flow version 1");
         ensure!(!self.goal.trim().is_empty(), "missing flow goal");
+        let nodes = self
+            .tasks
+            .keys()
+            .chain(self.checks.keys())
+            .collect::<Vec<_>>();
         ensure!(
-            (1..=64).contains(&self.tasks.len()) && self.inputs.len() <= 64,
-            "use 1 to 64 tasks and at most 64 inputs"
+            !self.tasks.is_empty() && nodes.len() <= 64 && self.inputs.len() <= 64,
+            "use 1 to 64 tasks including checks and at most 64 inputs"
         );
+        self.validate_checks()?;
         let mut known = Names::new();
         for key in self.inputs.keys() {
             ensure!(
-                valid(key) && !self.tasks.contains_key(key),
+                valid(key) && !nodes.contains(&key),
                 "invalid or conflicting input {key}"
             );
             known.insert(key.clone());
+        }
+        for key in &nodes {
+            for id in self.needs(key) {
+                ensure!(
+                    nodes.contains(&id) || known.contains(id),
+                    "unknown dependency {id} for {key}"
+                );
+            }
         }
         let mut files = Names::new();
         for (key, task) in &self.tasks {
@@ -72,12 +182,6 @@ impl Plan {
                 valid(key) && !task.instruction.trim().is_empty(),
                 "invalid task {key}"
             );
-            for id in &task.needs {
-                ensure!(
-                    self.tasks.contains_key(id) || known.contains(id),
-                    "unknown dependency {id} for {key}"
-                );
-            }
             for (field, expected) in &task.accept {
                 ensure!(
                     !field.trim().is_empty()
@@ -112,16 +216,47 @@ impl Plan {
             }
         }
         let mut order = Vec::new();
-        while order.len() < self.tasks.len() {
-            let (id, _) = self
-                .tasks
+        while order.len() < nodes.len() {
+            let id = nodes
                 .iter()
-                .find(|(id, t)| !known.contains(*id) && t.needs.is_subset(&known))
+                .copied()
+                .find(|id| !known.contains(*id) && self.needs(id).is_subset(&known))
                 .context("cycle in flow dependencies")?;
             known.insert(id.clone());
             order.push(id.as_str());
         }
+        if let Some(review) = &self.review {
+            let mut used = Names::from([review.clone()]);
+            for &key in order.iter().rev() {
+                ensure!(
+                    used.contains(key),
+                    "node {key} is outside the final dependency chain"
+                );
+                used.extend(self.needs(key).iter().cloned());
+            }
+        }
         Ok(order)
+    }
+
+    pub fn prepare(
+        &self,
+        id: &str,
+        workspace: &Workspace,
+        sources: &mut Sources,
+    ) -> Result<Material> {
+        if let Some(task) = self.tasks.get(id) {
+            return task.prepare(workspace, &self.goal, sources);
+        }
+        let check = &self.checks[id];
+        let mut basis = Map::new();
+        for file in &check.watch {
+            sources.watch(file, &mut basis)?;
+        }
+        let cases = check.cases.keys().collect::<Vec<_>>();
+        Ok(Material {
+            basis,
+            data: json!({"check":id, "cases":cases}),
+        })
     }
 }
 
@@ -144,6 +279,16 @@ pub(super) struct Sources {
 }
 
 impl Sources {
+    fn watch(&mut self, file: &str, basis: &mut Map<String>) -> Result<()> {
+        ensure!(!internal(file), "cannot watch flow state");
+        if !self.files.contains_key(file) {
+            let path = prompt::project_file(file)?;
+            self.files.insert(file.into(), hash::file(&path)?);
+        }
+        basis.insert(format!("file:{file}"), self.files[file].clone());
+        Ok(())
+    }
+
     pub fn confirm(&self, workspace: &Workspace) -> Result<()> {
         let lock = workspace.lock()?;
         for (path, expected) in &self.files {
@@ -190,7 +335,7 @@ impl Task {
             .collect()
     }
 
-    pub fn prepare(
+    fn prepare(
         &self,
         workspace: &Workspace,
         goal: &str,
@@ -243,12 +388,7 @@ impl Task {
             documents.insert(file.clone(), text);
         }
         for file in &self.watch {
-            ensure!(!internal(file), "cannot watch flow state");
-            if !sources.files.contains_key(file) {
-                let path = prompt::project_file(file)?;
-                sources.files.insert(file.clone(), hash::file(&path)?);
-            }
-            basis.insert(format!("file:{file}"), sources.files[file].clone());
+            sources.watch(file, &mut basis)?;
         }
         let mut evidence = None;
         if project.openctx && !self.paths.is_empty() {
