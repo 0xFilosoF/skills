@@ -57,7 +57,8 @@ gitleaks dir --redact .
 
 Run the secret scan in a clean source checkout before populating submodules.
 With openctx 0.3.0 on PATH, run `RYVZ_TEST_CONTEXT=1 scripts/verify.sh`
-to check the bundled metrics example, evidence delivery and refusals.
+to check the bundled metrics example, evidence delivery, refusals and
+[internal documentation](examples/flow/wiki/README.md).
 CI builds the pinned tool for these checks. Set
 `RYVZ_TEST_CONTEXT` to an absolute path to openctx's `examples/delivery`
 workspace to also exercise that external example. To test the

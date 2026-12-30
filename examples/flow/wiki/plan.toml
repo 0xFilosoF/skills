@@ -1,0 +1,34 @@
+version = 2
+goal = "Prepare two authorized internal guides for editorial review. Do not publish."
+final = "review"
+max_repairs = 1
+
+[inputs]
+support-brief = ""
+settlement-brief = ""
+
+[tasks.support]
+role = "marketing"
+skills = ["writing-clearly-and-concisely"]
+instruction = "Prepare the support guide. Preserve the approved wording and citations."
+needs = ["support-brief"]
+artifacts = { draft = "support.en.json" }
+
+[tasks.settlement]
+role = "product"
+skills = ["prioritize-assumptions"]
+instruction = "Prepare the box office guide using the approved record and citations."
+needs = ["settlement-brief"]
+artifacts = { draft = "settlement.en.json" }
+
+[checks.guides]
+needs = ["support", "settlement"]
+watch = ["check.py", "docs/wiki.toml", "workspace.toml", "permissions.toml", "knowledge/rules/refunds.md"]
+cases = { support-en-citations = "support", support-en-wording = "support", settlement-en-citations = "settlement", settlement-en-wording = "settlement" }
+
+[tasks.review]
+role = "engineering"
+skills = ["code-review"]
+needs = ["support", "settlement", "guides"]
+instruction = "Check that both drafts are ready for a human editor authorized for both audiences."
+accept = { ready_for_editor = true }

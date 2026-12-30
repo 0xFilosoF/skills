@@ -82,6 +82,11 @@ three to authors, two to the checker and one to the reviewer. Repeat the
 same run with no changes and expect an empty `events` array. Run
 [the smoke test](../scripts/checked.sh) for an explicit negative export test.
 
+The [internal guides example](../examples/flow/wiki/README.md) applies
+the same contract to two audiences. OpenCtx checks source permissions
+and citations. A separate wording check catches a false statement even
+when the citation is valid.
+
 To reuse the [same plan](../examples/flow/checked/faq.toml) for another
 request, create a new flow, read the current brief and set its value on
 stdin. Use the revision you just read.

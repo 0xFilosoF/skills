@@ -1,0 +1,16 @@
+# Public test data. In CI supply approved grants separately from the change.
+[[grants]]
+audience = "Support"
+locale = "en"
+source = "local:rules/refunds"
+sha256 = "e28e041a02a0333b489cacb62263f28c6241e9eca09b08e65e40f725878c112d"
+lines = [8, 8]
+facts = { "Notice period" = "14 days" }
+
+[[grants]]
+audience = "Box office"
+locale = "en"
+source = "local:rules/refunds"
+sha256 = "e28e041a02a0333b489cacb62263f28c6241e9eca09b08e65e40f725878c112d"
+lines = [10, 10]
+facts = { "Record of payment" = "daily settlement ledger" }

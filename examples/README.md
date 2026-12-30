@@ -24,6 +24,10 @@ and rejection of an old approval after a test edit. The
 [checked PDF replay](../tests/flow/README.md#require-the-named-cases)
 exercises the same contract with independent code and copy checks.
 
+With OpenCtx, [check two internal guides](flow/wiki/README.md) against
+audience grants and required wording. Recheck exported drafts before
+editorial review without connecting to a wiki.
+
 For Linux isolation, the [chart guide](../docs/native-orchestration.md)
 includes a disposable project, an offline issue, a local dispatcher and an
 optional supervised run. Start with `python3 examples/native/setup.py`.

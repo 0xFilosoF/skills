@@ -15,6 +15,9 @@
   queue. Preview a file or read-only Linear tracker, reserve write scopes,
   control launches with `work` and prepare a local commit for human review.
   The service makes no remote writes.
+- Replay a disposable [OpenBoard queue](docs/native-orchestration.md#replay-a-local-openboard-queue)
+  offline or [check internal guides](examples/flow/wiki/README.md) against
+  OpenCtx grants and project wording. Both integrations are optional examples.
 - [Coordinate a change](docs/flow.md) with `ryvz flow`. Read verified
   instructions, update decisions by revision, reject superseded answers
   and return corrections to their owners. A trusted local adapter can run
