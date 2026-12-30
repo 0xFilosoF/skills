@@ -167,7 +167,9 @@ impl State {
         let workspace = Workspace::load(false)?;
         workspace.lock()?;
         let policy = match &workspace {
-            Workspace::Project { schema, rules, .. } if *schema == 3 || self.plan.version == 2 => {
+            Workspace::Project { schema, rules, .. }
+                if *schema == 3 || self.plan.version == 2 || self.route.is_some() =>
+            {
                 Some(crate::rules::fingerprint(rules.as_deref(), *schema)?)
             }
             _ => None,

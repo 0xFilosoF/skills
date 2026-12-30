@@ -60,6 +60,26 @@ pub(crate) enum Action {
         after_help = "Example\n  ryvz prompt --role engineering --skills code-review --task \"Review the change\" --doc README.md"
     )]
     Prompt(Prompt),
+    /// Run the optional Linux team supervisor in the foreground.
+    Serve {
+        #[arg(long, default_value = "/etc/ryvz/service.toml", value_name = "FILE")]
+        config: std::path::PathBuf,
+        /// Inspect the tracker and existing ownership once without writing.
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Inspect or control a running Linux team supervisor over its private socket.
+    Work {
+        #[arg(
+            long,
+            global = true,
+            default_value = "/etc/ryvz/service.toml",
+            value_name = "FILE"
+        )]
+        config: std::path::PathBuf,
+        #[command(subcommand)]
+        command: WorkCommand,
+    },
     /// Validate the locked project policy or explain one decision without accessing its target.
     Rules {
         #[command(subcommand)]
@@ -114,6 +134,58 @@ pub(crate) enum Action {
     Route {
         #[arg(long)]
         role: String,
+    },
+}
+
+#[derive(Subcommand, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "command", rename_all = "snake_case", deny_unknown_fields)]
+pub(crate) enum WorkCommand {
+    /// List current owners, blocked issues, budgets and next actions.
+    List {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Show one issue, including live steps and the current approval request.
+    Show {
+        issue: String,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Read recent redacted events for one issue.
+    Events {
+        issue: String,
+        #[arg(long)]
+        follow: bool,
+    },
+    /// Stop work and preserve the reservation until explicit resume.
+    Pause {
+        issue: String,
+        #[arg(long, default_value = "operator pause")]
+        reason: String,
+    },
+    /// Clear a local pause. Tracker eligibility and remaining budgets still apply.
+    Resume {
+        issue: String,
+        #[arg(long, default_value = "operator resume")]
+        reason: String,
+    },
+    /// End this execution and release scopes after confirmed shutdown.
+    Cancel {
+        issue: String,
+        #[arg(long, default_value = "operator cancellation")]
+        reason: String,
+    },
+    /// Grant one pending operation for this issue and generation.
+    Approve {
+        issue: String,
+        #[arg(long)]
+        request: String,
+    },
+    /// Reject one pending operation without running it.
+    Reject {
+        issue: String,
+        #[arg(long)]
+        request: String,
     },
 }
 

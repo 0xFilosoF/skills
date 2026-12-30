@@ -14,6 +14,8 @@ mod hash;
 mod hooks;
 mod init;
 mod lock;
+#[cfg(all(feature = "orchestrator", target_os = "linux"))]
+mod orchestrator;
 mod profile;
 mod project;
 mod prompt;

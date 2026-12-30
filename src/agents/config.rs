@@ -105,6 +105,9 @@ pub(crate) struct Route {
     #[serde(default)]
     pub required_policies: Names,
     pub implementation_task: Option<String>,
+    pub input: Option<String>,
+    #[serde(default)]
+    pub approval_tasks: Names,
     pub max_candidates: Option<u32>,
     pub max_infrastructure_retries: Option<u32>,
     pub human_merge: Option<bool>,

@@ -4,6 +4,7 @@ use {
     super::{
         LIMIT, Map, Reply, Store, Ticket,
         checker::{Binding, Checked},
+        control::Control,
         read_json,
     },
     crate::{
@@ -22,13 +23,14 @@ enum Response {
 }
 
 struct Programs {
+    control: Control,
     worker: Vec<OsString>,
     checker: Option<Binding>,
     timeout: Duration,
 }
 
 impl Programs {
-    fn invoke(&self, ticket: &Ticket) -> Result<Response> {
+    fn invoke(&self, ticket: &Ticket, attempt: u8) -> Result<Response> {
         let sandbox;
         let adapter = if ticket.check {
             let checker = self.checker.as_ref().context("v2 runs require --checker")?;
@@ -50,7 +52,18 @@ impl Programs {
             adapter.args(&self.worker[1..]);
             adapter
         };
-        let output = process::invoke(adapter, &ticket.packet, self.timeout, LIMIT)?;
+        let event = |name| self.control.event(ticket, attempt, name, "");
+        event("request_start")?;
+        let mut heartbeat = self.control.heartbeat;
+        let output = process::observed(adapter, &ticket.packet, self.timeout, LIMIT, |elapsed| {
+            if elapsed.is_zero() {
+                event("started")?;
+            } else if elapsed >= heartbeat {
+                event("heartbeat")?;
+                heartbeat = elapsed + self.control.heartbeat;
+            }
+            Ok(())
+        })?;
         if ticket.check {
             read_json(output).map(Response::Checker)
         } else {
@@ -65,6 +78,7 @@ pub(super) fn run(args: Run) -> Result<Value> {
     let jobs = usize::from(args.jobs);
     let attempts = args.attempts;
     let selected = args.routing.selection();
+    let control = Control::connect(selected.is_some())?;
     let checker = args
         .checker
         .map(|program| Binding::resolve(&program, args.checker_arg))
@@ -104,6 +118,7 @@ pub(super) fn run(args: Run) -> Result<Value> {
         })?;
     }
     let programs = Programs {
+        control,
         worker: args.command,
         checker,
         timeout: Duration::from_secs(args.timeout.into()),
@@ -151,8 +166,9 @@ pub(super) fn run(args: Run) -> Result<Value> {
                             *counts.entry(ticket.task.clone()).or_default() += 1;
                             let send = tx.clone();
                             let programs = &programs;
+                            let attempt = counts[&ticket.task];
                             scope.spawn(move || {
-                                let reply = programs.invoke(&ticket);
+                                let reply = programs.invoke(&ticket, attempt);
                                 let _ = send.send((ticket, reply));
                             });
                         }
@@ -188,6 +204,17 @@ pub(super) fn run(args: Run) -> Result<Value> {
                     Response::Checker(reply) => state.checked(view, &ticket, reply),
                 })
             });
+            let (event, code) = match &outcome {
+                Ok(super::Outcome::Published { .. }) => ("committed", "published"),
+                Ok(super::Outcome::Returned { .. }) => ("committed", "returned"),
+                Ok(super::Outcome::Held { .. }) => ("committed", "held"),
+                Ok(super::Outcome::Stale) => ("committed", "stale"),
+                Err(e) if e.is::<process::Transient>() => ("failed", "transient"),
+                Err(_) => ("failed", "contract"),
+            };
+            if let Err(error) = programs.control.event(&ticket, counts[key], event, code) {
+                failure.get_or_insert(error);
+            }
             match outcome {
                 Ok(outcome) => {
                     events.push(json!({"task":key, "attempt":counts[key], "outcome":outcome}))

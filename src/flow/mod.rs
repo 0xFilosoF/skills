@@ -1,6 +1,7 @@
 //! Local, resumable handoffs between independent processes in one locked project.
 
 mod checker;
+mod control;
 mod input;
 mod plan;
 mod receipt;
@@ -149,4 +150,9 @@ pub(crate) fn run(command: Flow) -> Result<()> {
         }
         Flow::Run(args) => print(runner::run(args)?),
     }
+}
+
+#[cfg(all(feature = "orchestrator", target_os = "linux"))]
+pub(crate) fn checker_identity(program: &std::path::Path, args: Vec<String>) -> Result<String> {
+    checker::Binding::resolve(program, args)?.identity()
 }

@@ -3,6 +3,9 @@
 mod args;
 mod tools;
 
+#[cfg(all(feature = "orchestrator", target_os = "linux"))]
+pub(crate) use args::WorkCommand;
+
 pub(crate) use args::{Context, FileScope, Flow, Prompt, RulesCommand, Run, Selection};
 use {
     crate::{
@@ -112,6 +115,8 @@ fn dispatch(action: Action) -> Result<()> {
             | Plan(_)
             | List { .. }
             | Categories
+            | Serve { .. }
+            | Work { .. }
             | Rules {
                 command: args::RulesCommand::Verify { .. }
             }
@@ -136,6 +141,14 @@ fn dispatch(action: Action) -> Result<()> {
         Adapter { .. } => hooks::links(),
         Roles => runtime::roles(),
         Index => write_line(runtime::index(&Workspace::open()?)?).map_err(Into::into),
+        #[cfg(all(feature = "orchestrator", target_os = "linux"))]
+        Serve { config, dry_run } => crate::orchestrator::serve(config, dry_run),
+        #[cfg(all(feature = "orchestrator", target_os = "linux"))]
+        Work { config, command } => crate::orchestrator::work(config, command),
+        #[cfg(not(all(feature = "orchestrator", target_os = "linux")))]
+        Serve { .. } | Work { .. } => {
+            anyhow::bail!("managed commands require a Linux build with --features orchestrator")
+        }
         Prompt(input) => prompt::run(input),
         Rules { command } => crate::rules::run(command),
         Flow { root, command } => {
