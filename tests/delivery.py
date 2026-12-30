@@ -208,16 +208,42 @@ def manual(host):
     assert host.db("select state from outbox") == [("revoked",)]
 
 
-def linear_test():
+def linear_revision(host, first):
+    head = first["head"]
+    host.settings(checks="SUCCESS", decision="REVIEW_REQUIRED")
+    host.phases("waiting_review")
+    host.settings(checks="SUCCESS", decision="CHANGES_REQUESTED", reviews=[review(head, "CHANGES_REQUESTED")])
+    host.phases("rework")
+    card = json.loads((host.root / "linear.json").read_text())
+    assert card["ticket"]["state"]["name"] == "Rework"
+    assert first["pull_request"] in card["comment"]["body"] and FEEDBACK not in card["comment"]["body"]
+    second = host.phases("waiting_review")["delivery"]
+    assert second["head"] != head and host.sha(first["branch"] + "^") == head
+    assert second["pull_request"] == first["pull_request"] and second["review_rounds"] == 1
+    card = json.loads((host.root / "linear.json").read_text())
+    assert card["ticket"]["state"]["name"] == "Human Review"
+    assert second["head"] in card["comment"]["body"]
+    host.stop()
+    host.settings(checks="PENDING")
+    host.start()
+    host.phases("waiting_checks")
+    host.settings(checks="SUCCESS", decision="APPROVED", reviews=[review(head)])
+    host.phases("waiting_review")
+    assert not host.actions()["Merge"]
+    host.settings(checks="SUCCESS", decision="APPROVED", reviews=[review(second["head"])], lose_reply=["Merge"])
+
+
+def linear_test(mode):
     with tempfile.TemporaryDirectory(prefix="ryvz-delivery-", dir="/tmp") as directory:
-        host = Delivery(Path(directory), "auto", linear=True)
+        host = Delivery(Path(directory), mode, linear=True)
         try:
             host.settings(lose_reply=["Open"])
             host.start()
             approval = host.wait("approval_required")["approval"]
             for _ in range(120):
                 initial = json.loads((host.root / "linear.json").read_text())
-                if initial["ticket"]["state"]["name"] == "In Progress":
+                if (initial["ticket"]["state"]["name"] == "In Progress"
+                        and "approval_required" in initial["comment"]["body"]):
                     break
                 time.sleep(.1)
             assert initial["ticket"]["state"]["name"] == "In Progress"
@@ -225,22 +251,28 @@ def linear_test():
             assert "approval_required" in body and "rules" in body
             assert approval["request"] not in body and "Reject a stale" not in body
             host.cli("work", "approve", "QZ-431", "--request", approval["request"])
-            host.phases("waiting_checks")
-            host.settings(checks="SUCCESS")
+            first = host.phases("waiting_checks")["delivery"]
+            if mode == "review":
+                linear_revision(host, first)
+            else:
+                host.settings(checks="SUCCESS")
             host.wait("terminal")
             state = json.loads((host.root / "linear.json").read_text())
             writes = Counter(state["writes"])
-            assert writes["Submit"] == writes["Post"] == 1 and writes["Edit"] >= 2 and writes["Move"] == 2, writes
+            assert writes["Submit"] == writes["Post"] == 1 and writes["Edit"] >= 2, writes
+            assert writes["Move"] == (4 if mode == "review" else 2), writes
             assert state["ticket"]["state"]["name"] == "Done"
+            assert first["pull_request"] in state["comment"]["body"]
             assert "merged at " + host.sha() in state["comment"]["body"]
             assert host.actions()["Open"] == host.actions()["Merge"] == 1
         finally:
             host.stop()
-        print("Linear delivery and write recovery passed", flush=True)
+        print(f"Linear {mode} delivery and write recovery passed", flush=True)
 
 
 if __name__ == "__main__" and sys.argv[1:] == ["--linear"]:
-    linear_test()
+    linear_test("auto")
+    linear_test("review")
 elif __name__ == "__main__":
     sp.run(["/usr/bin/bwrap", "--ro-bind", "/", "/", "--bind", "/tmp", "/tmp", "--dev", "/dev",
             "--proc", "/proc", "--unshare-net", "--die-with-parent",

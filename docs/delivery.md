@@ -159,8 +159,12 @@ A snapshot has no cross-system transaction or built-in freshness deadline.
 Run `RYVZ_TEST_ISOLATION=1 scripts/verify.sh` on the prepared host.
 [Delivery tests](../tests/delivery.py) use real Git pushes to a disposable
 bare remote, isolated workers, SQLite and simulated GraphQL responses.
-They include lost acknowledgements and both merge policies. Test live
-permissions and branch rules separately in a low-risk repository.
+They cover manual handoff and both service merge modes. In the developer
+review replay, a single card goes from In Progress to Human Review,
+Rework, Human Review and Done. After a restart, approval of the old
+commit leaves the PR open. Losing the response to the final merge still
+results in one merged PR and one status comment. Test live permissions
+and branch rules separately in a low-risk repository.
 
 Stop the service and back up the private state before upgrading. The first
 writable start migrates the queue from schema 1 to 2. A dry run leaves it
