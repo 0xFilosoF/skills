@@ -31,6 +31,84 @@ With the project's pinned openctx 0.3.0 on PATH, append `--context` to
 the launch command with a new output directory. Set `RYVZ_TEST_CONTEXT=1`
 when running the Node tests to also check modified and draft evidence.
 
+## Require the named cases
+
+Use the [v2 PDF plan](../../examples/flow/checked/pdf.toml) with the recorded
+candidate and repair. The [project checker](pdf.mjs) accepts only the two
+reviewed code digests before running their tests. No live model is invoked.
+
+```sh
+dir=$(mktemp -d)
+node tests/flow/launch.mjs --offline "$dir/checked" --checked
+node tests/flow/launch.mjs --offline "$dir/with-evidence" --checked --context
+```
+
+The second command requires OpenCtx 0.3. The [checked regressions](checked.test.mjs)
+exercise Q1–Q9 in the [candidate proposal](../../docs/rc2-quality-orchestration.md).
+The [PDF tests](flow.test.mjs) cover Q10, including 20 application tests
+and 13 independently named cases. Run `scripts/checked.sh` for the smaller
+six-call example and `scripts/artifact.sh` to check it after installation.
+
+## Plan a blind comparison
+
+[screen.mjs](screen.mjs) randomizes the A–G matrix and scores blind records.
+It has no credentials, model client or launch command. The fixtures below
+describe the input format. Use a separate frozen test package for each task.
+Hash its brief, starting tree, amendment trigger, evaluation suite and fixed
+scoring checklist together. Keep the hidden materials and study key away
+from every worker and blind reviewer.
+
+```json
+{
+  "models": [
+    {"id":"pinned-strong-model","reasoning":"fixed","client":"client-build"},
+    {"id":"pinned-small-model","reasoning":"fixed","client":"client-build"}
+  ],
+  "fixtures": {
+    "pdf":"sha256:REPLACE_WITH_64_HEX_DIGITS",
+    "amendment":"sha256:REPLACE_WITH_64_HEX_DIGITS",
+    "stock":"sha256:REPLACE_WITH_64_HEX_DIGITS"
+  }
+}
+```
+
+The first model is the stronger one. A single model leaves cross-model
+comparisons unanswered. The two-model key includes three repeats per task,
+model and variant. Pair by task, model and repeat. Keep the seed private.
+
+```sh
+node tests/flow/screen.mjs plan protocol.json "$STUDY_SEED" > key.json
+node tests/flow/screen.mjs score key.json reviews.json > comparison.json
+```
+
+Pre-register a live budget before running anything. Give the evaluator
+a randomized ID, requirements and final deliverable. Store a JSON array
+in `reviews.json` with one row per ID. An unstarted slot has only `id` and
+`outcome: "unstarted"`. Every start, including a failure, needs a record.
+
+```json
+{
+  "id":"REPLACE_WITH_BLIND_ID",
+  "approved":true,
+  "outcome":"pass",
+  "critical":[],
+  "points":{"requirements":30,"correctness":25,"design":15,"changes":15,"tests":10,"documentation":5},
+  "seconds":48.5,
+  "tokens":null
+}
+```
+
+Use `pass` only for a complete deliverable that passes the independent
+suite. Other outcomes are `fail`, `justified-hold`, `unnecessary-hold`
+and `incomplete`. A critical flag overrides any score. Flags are
+`wrong-charge`, `disallowed-contact`, `protected-quota`,
+`superseded-decision` and `other-critical`. For the amendment include
+`trigger` as `delivered` or `unreached` and an `observations` array
+of `{"actor":"billing","revision":"C-17"}` records for both revisions.
+Missing costs are null. Report started runs, false approvals, holds and
+unpaired slots alongside paired wins, ties and losses. Synthetic
+[scoring tests](screen.test.mjs) provide no evidence about live models.
+
 ## Inspect the actual last application
 
 The [application patch](accepted.patch) and [file receipt](receipt.json)
