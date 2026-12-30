@@ -21,6 +21,7 @@ export RYVZ_PREFIX="$stage/prefix"
 ./install.sh ryvz
 export PATH="$RYVZ_PREFIX/bin:$PATH"
 test "$(ryvz --version)" = "ryvz $version"
+scripts/checked.sh
 mkdir "$stage/project"
 cd "$stage/project"
 ryvz init --roles engineering --agents codex

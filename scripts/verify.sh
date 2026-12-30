@@ -11,9 +11,13 @@ cargo fmt --all -- --check
 cargo clippy --locked --all-targets --all-features -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --document-private-items
 cargo test --locked
+if [[ $(uname -s) == Linux ]]; then
+    cargo test --locked --features orchestrator --lib
+fi
 cargo build --locked
 export RYVZ_BIN="${CARGO_TARGET_DIR:-$PWD/target}/debug/ryvz"
 export PATH="${RYVZ_BIN%/*}:$PATH"
+scripts/checked.sh
 python3 tests/e2e.py
 python3 tests/terminal.py
 python3 tests/installer.py
@@ -24,6 +28,9 @@ node --test tests/pdf/*.test.mjs tests/team/*.test.mjs tests/flow/*.test.mjs
 if [[ "${RYVZ_TEST_ISOLATION:-0}" == 1 ]]; then
     cargo test --locked --lib linux_boundary -- --ignored
     python3 tests/isolated.py
+    cargo build --locked --features orchestrator
+    python3 tests/orchestrator.py
+    cargo build --locked
 fi
 if [[ "${RYVZ_TEST_NPX:-0}" == 1 ]]; then
     python3 tests/npx.py
