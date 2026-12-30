@@ -51,11 +51,14 @@ pub(crate) fn read_tree(root: &Path) -> Result<Tree> {
                 bail!("invalid file name {name:?}");
             }
             let key = format!("{pre}{name}");
+            crate::rules::files::require_safe(&key)?;
             let kind = f.file_type()?;
             if kind.is_dir() {
                 visit(&p, &format!("{key}/"), out, total, depth + 1)?
             } else if kind.is_file() {
-                let len = f.metadata()?.len();
+                let metadata = f.metadata()?;
+                crate::rules::files::single_link(&metadata)?;
+                let len = metadata.len();
                 if len > 16 * 1024 * 1024 || *total + len > 64 * 1024 * 1024 || out.len() >= 4096 {
                     bail!("skill exceeds package limits");
                 }

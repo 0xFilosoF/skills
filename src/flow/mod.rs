@@ -11,7 +11,7 @@ mod store;
 use {
     crate::{
         cli::{Flow, write_line},
-        prompt, source,
+        rules::files,
     },
     anyhow::{Context, Result, ensure},
     input::read_json,
@@ -33,7 +33,7 @@ fn print(data: impl Serialize) -> Result<()> {
 }
 
 fn plan_file(file: &str) -> Result<String> {
-    let raw = source::text(&prompt::project_file(file)?)?;
+    let raw = files::text(file)?;
     ensure!(raw.len() <= 256 * 1024, "plan exceeds 256 KiB");
     Ok(raw)
 }
@@ -59,6 +59,7 @@ pub(crate) fn run(command: Flow) -> Result<()> {
             revision,
             reason,
         } => {
+            files::scan(&reason)?;
             print(Store::new(name).write(|state, view| state.retry(view, &task, revision, reason))?)
         }
         Flow::Status { name } => {

@@ -41,11 +41,25 @@ pub(crate) fn document(raw: &str) -> Result<toml::Table> {
             .count();
         anyhow::anyhow!("ryvz.toml line {line}: {}", error.message())
     })?;
-    let schema = table.remove("schema").and_then(|v| v.as_integer());
+    let schema = table.get("schema").and_then(toml::Value::as_integer);
+    let application = table.contains_key("project");
     ensure!(
-        schema == Some(i64::from(SCHEMA)),
-        "expected schema = {SCHEMA} in ryvz.toml"
+        schema == Some(i64::from(SCHEMA)) || (application && schema == Some(3)),
+        "expected schema = {SCHEMA} in ryvz.toml or schema = 3 for an application"
     );
+    if schema != Some(3) {
+        let has_agent = table
+            .get("roles")
+            .and_then(toml::Value::as_table)
+            .is_some_and(|roles| roles.values().any(|role| role.get("agent").is_some()));
+        ensure!(
+            !has_agent && !table.contains_key("rules"),
+            "rules and role agents require application schema 3"
+        );
+    }
+    if !application {
+        table.remove("schema");
+    }
     Ok(table)
 }
 
@@ -54,6 +68,8 @@ pub(crate) fn document(raw: &str) -> Result<toml::Table> {
 #[serde(deny_unknown_fields)]
 pub(crate) struct Role {
     pub description: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
     #[serde(default, skip_serializing_if = "Names::is_empty")]
     pub bundles: Names,
     #[serde(default)]
@@ -98,6 +114,7 @@ impl Definitions {
         for (id, role) in &self.roles {
             ensure!(
                 valid(id)
+                    && role.agent.as_deref().is_none_or(valid)
                     && !role.description.trim().is_empty()
                     && !role
                         .description

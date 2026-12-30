@@ -16,6 +16,7 @@ mod lock;
 mod profile;
 mod project;
 mod prompt;
+mod rules;
 mod runtime;
 mod source;
 mod sync;

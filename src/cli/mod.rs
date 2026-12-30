@@ -3,7 +3,7 @@
 mod args;
 mod tools;
 
-pub(crate) use args::{Context, FileScope, Flow, Prompt, Run, Selection};
+pub(crate) use args::{Context, FileScope, Flow, Prompt, RulesCommand, Run, Selection};
 use {
     crate::{
         config::{self, Role},
@@ -94,6 +94,7 @@ fn edit_role(edit: RoleEdit) -> Result<()> {
         } => Workspace::edit_role(
             &name,
             Some(Role {
+                agent: None,
                 description,
                 skills: skills.into_iter().collect(),
                 bundles: bundles.into_iter().collect(),
@@ -133,6 +134,7 @@ fn dispatch(action: Action) -> Result<()> {
         Roles => runtime::roles(),
         Index => write_line(runtime::index(&Workspace::open()?)?).map_err(Into::into),
         Prompt(input) => prompt::run(input),
+        Rules { command } => crate::rules::run(command),
         Flow { root, command } => {
             if let Some(root) = root {
                 std::env::set_current_dir(root).context("cannot open flow root")?;

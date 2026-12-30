@@ -4,7 +4,9 @@ use {
     crate::{
         cli::{Prompt, join_ids, role_summary, write_stdout},
         config::Names,
-        context, runtime, source,
+        context,
+        rules::{Action, files},
+        runtime, source,
         workspace::Workspace,
     },
     anyhow::{Context, Result, ensure},
@@ -35,13 +37,14 @@ fn task(text: Option<String>) -> Result<String> {
 
 // Reference existing Markdown in place. Never follow a link out of the project.
 pub(crate) fn project_file(name: &str) -> Result<PathBuf> {
+    files::require_safe(name)?;
     let mut path = PathBuf::new();
     for segment in name.split('/') {
         ensure!(source::segment(segment), "invalid document path");
         path.push(segment);
         ensure!(source::exists(&path)?, "missing project document {name}");
     }
-    ensure!(path.is_file(), "expected a file at {name}");
+    files::single_link(&path.symlink_metadata()?)?;
     Ok(path)
 }
 
@@ -152,7 +155,12 @@ pub(crate) fn run(input: Prompt) -> Result<()> {
         anyhow::bail!("run ryvz prompt in a locked project");
     };
     let task = task(input.task)?;
+    files::scan(&task)?;
     let role = input.role.as_deref();
+    let scope = workspace.scope(role, None);
+    for file in input.doc.iter().chain(&input.scope.path) {
+        scope.require(Action::Read, file)?;
+    }
     let selected = select(
         &workspace,
         role,
@@ -186,5 +194,6 @@ pub(crate) fn run(input: Prompt) -> Result<()> {
             "expected policy requires project.openctx"
         );
     }
+    files::scan(&out)?;
     write_stdout(out).context("writing prompt")
 }

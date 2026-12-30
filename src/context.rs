@@ -42,6 +42,10 @@ fn command(query: Context) -> Result<Command> {
         .map(PathBuf::from)
         .unwrap_or(env::current_dir()?);
     let mut command = Command::new("openctx");
+    command.env_clear();
+    if let Some(path) = env::var_os("PATH") {
+        command.env("PATH", path);
+    }
     command
         .arg("-C")
         .arg(&root)
@@ -94,6 +98,16 @@ pub(crate) fn run(query: Context) -> Result<()> {
         manifest.project.openctx,
         "enable project.openctx in ryvz.toml and review ryvz lock first"
     );
+    if let Context::Pack { scope, role, .. } = &query {
+        let policy = crate::rules::Scope {
+            rules: manifest.rules.as_deref(),
+            role: role.as_deref(),
+            task: None,
+        };
+        for file in &scope.path {
+            policy.require(crate::rules::Action::Read, file)?;
+        }
+    }
     let status = command(query)?.status().context(SETUP)?;
     ensure!(
         status.success(),
@@ -145,5 +159,7 @@ fn pack(scope: FileScope, role: Option<String>, format: &str) -> Result<String> 
         output.status.success(),
         "openctx failed. No prompt generated"
     );
-    Ok(String::from_utf8(output.stdout)?)
+    let text = String::from_utf8(output.stdout)?;
+    crate::rules::files::scan(&text)?;
+    Ok(text)
 }

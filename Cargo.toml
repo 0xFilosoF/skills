@@ -27,7 +27,7 @@ tempfile = "3.27.0"
 toml = "1.2.3"
 
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "1.1.7", features = ["process"] }
+rustix = { version = "1.1.7", features = ["process", "fs"] }
 
 [build-dependencies]
 anyhow = "1.0.105"

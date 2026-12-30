@@ -5,13 +5,15 @@ use {
     crate::{
         cli::FileScope,
         config::{Names, valid},
-        context, hash, lock, prompt, source, sync,
+        context, hash, lock, prompt,
+        rules::{Action, files},
+        source, sync,
         workspace::Workspace,
     },
     anyhow::{Context, Result, ensure},
     serde::{Deserialize, Serialize},
     serde_json::{Value, json},
-    std::{collections::BTreeMap, path::Path},
+    std::collections::BTreeMap,
 };
 
 #[derive(Serialize, Deserialize)]
@@ -245,11 +247,21 @@ impl Plan {
         sources: &mut Sources,
     ) -> Result<Material> {
         if let Some(task) = self.tasks.get(id) {
+            let scope = workspace.scope(task.role.as_deref(), Some(id));
+            for file in task.docs.iter().chain(&task.watch).chain(&task.paths) {
+                scope.require(Action::Read, file)?;
+            }
+            for file in task.artifacts.values() {
+                scope.require(Action::Write, file)?;
+            }
             return task.prepare(workspace, &self.goal, sources);
         }
         let check = &self.checks[id];
         let mut basis = Map::new();
         for file in &check.watch {
+            workspace
+                .scope(None, Some(id))
+                .require(Action::Read, file)?;
             sources.watch(file, &mut basis)?;
         }
         let cases = check.cases.keys().collect::<Vec<_>>();
@@ -374,7 +386,7 @@ impl Task {
         let mut documents = Map::new();
         for file in &self.docs {
             ensure!(!internal(file), "cannot read flow state");
-            let text = source::text(Path::new(file))?;
+            let text = files::text(file)?;
             let checksum = hash::hash_bytes(text.as_bytes());
             let observed = sources
                 .files
@@ -425,10 +437,9 @@ impl Task {
             "skills": skills, "documents": documents, "evidence": evidence,
             "artifacts": self.artifacts, "accept": self.accept,
         });
-        ensure!(
-            serde_json::to_vec(&data)?.len() <= 1024 * 1024,
-            "task material exceeds 1 MiB"
-        );
+        let encoded = serde_json::to_string(&data)?;
+        files::scan(&encoded)?;
+        ensure!(encoded.len() <= 1024 * 1024, "task material exceeds 1 MiB");
         Ok(Material { basis, data })
     }
 }

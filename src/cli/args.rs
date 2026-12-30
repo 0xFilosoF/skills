@@ -60,6 +60,11 @@ pub(crate) enum Action {
         after_help = "Example\n  ryvz prompt --role engineering --skills code-review --task \"Review the change\" --doc README.md"
     )]
     Prompt(Prompt),
+    /// Validate the locked project policy or explain one decision without accessing its target.
+    Rules {
+        #[command(subcommand)]
+        command: RulesCommand,
+    },
     /// Coordinate local tasks, verify shared inputs and route revisions.
     #[command(
         after_help = "Try in an empty directory\n  ryvz init --minimal --roles product,marketing,engineering\n  ryvz flow example > faq.toml\n  ryvz flow start tickets --plan faq.toml\n  ryvz flow read tickets faq\n\nUse one dispatcher per flow. A manual read does not reserve work."
@@ -109,6 +114,22 @@ pub(crate) enum Action {
     Route {
         #[arg(long)]
         role: String,
+    },
+}
+
+#[derive(Subcommand)]
+pub(crate) enum RulesCommand {
+    /// Validate mandatory and optional project rules against the lock.
+    Check,
+    /// Resolve a permission without opening or testing the target.
+    Explain {
+        #[arg(value_enum)]
+        action: crate::rules::Action,
+        target: String,
+        #[arg(long, value_parser = id)]
+        role: Option<String>,
+        #[arg(long, value_parser = id)]
+        task: Option<String>,
     },
 }
 

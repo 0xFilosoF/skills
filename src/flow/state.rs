@@ -153,6 +153,12 @@ impl State {
         sync::check_idle()?;
         let workspace = Workspace::load(false)?;
         workspace.lock()?;
+        let policy = match &workspace {
+            Workspace::Project { schema, rules, .. } if *schema == 3 || self.plan.version == 2 => {
+                Some(crate::rules::fingerprint(rules.as_deref(), *schema)?)
+            }
+            _ => None,
+        };
         ensure!(
             self.versions.keys().eq(self.plan.inputs.keys())
                 && (self.plan.version == 2) == self.quality.is_some(),
@@ -175,6 +181,9 @@ impl State {
                 .plan
                 .prepare(key, &workspace, &mut sources)
                 .with_context(|| format!("checking task {key}"))?;
+            if let Some(policy) = &policy {
+                material.basis.insert("policy".into(), policy.clone());
+            }
             if let Some(selected) = material.data["skills"].as_object() {
                 skills.insert(key.to_owned(), selected.keys().cloned().collect());
             } else if let Some(binding) = self.quality.as_ref().and_then(|q| q.checker.as_ref()) {

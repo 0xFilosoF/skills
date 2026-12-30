@@ -30,7 +30,9 @@ pub(super) fn plan(raw: &str) -> Result<Plan> {
         check(&data),
         "use integers or quoted decimals, quote dates and avoid reserved JSON keys"
     );
-    data.try_into().map_err(invalid)
+    let plan: Plan = data.try_into().map_err(invalid)?;
+    crate::rules::files::scan(&serde_json::to_string(&plan)?)?;
+    Ok(plan)
 }
 
 pub(super) fn read_json<T: DeserializeOwned>(input: impl Read) -> Result<T> {
@@ -39,6 +41,8 @@ pub(super) fn read_json<T: DeserializeOwned>(input: impl Read) -> Result<T> {
     ensure!(buf.len() as u64 <= LIMIT, "JSON input exceeds 128 KiB");
     let raw: &RawValue = serde_json::from_slice(&buf).context("invalid flow JSON")?;
     Fields(64).check(raw)?;
+    let decoded: serde_json::Value = serde_json::from_str(raw.get())?;
+    crate::rules::files::scan(&serde_json::to_string(&decoded)?)?;
     serde_json::from_str(raw.get()).context("invalid flow JSON")
 }
 
