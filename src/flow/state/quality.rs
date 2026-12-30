@@ -231,7 +231,6 @@ impl State {
         &mut self,
         view: &View,
         from: &str,
-        receipt: &str,
         revision: u64,
         reasons: Map<String>,
     ) -> Result<Outcome> {
@@ -245,7 +244,10 @@ impl State {
             );
             ensure!(!reason.trim().is_empty(), "missing feedback for {id}");
         }
-        if let Some(q) = &mut self.quality {
+        if self.quality.is_some() {
+            // A current finding supersedes the last pass. Reverting a watched
+            // file must not revive that pass alongside newer failing evidence.
+            self.results.remove(from);
             let progress = view
                 .status
                 .progress
@@ -258,11 +260,15 @@ impl State {
                 .collect();
             if !exhausted.is_empty() {
                 let owners = reasons.keys().cloned().collect();
+                // Removing a previous pass changes the prior revision in the
+                // receipt. Bind the hold to the state readers will now see.
+                let receipt = self.receipt(from, &view.ready[from])?;
+                let q = self.quality.as_mut().context("missing check progress")?;
                 q.groups.insert(
                     from.into(),
                     Group {
                         revision,
-                        receipt: receipt.into(),
+                        receipt,
                         reasons,
                         exhausted,
                     },

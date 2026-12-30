@@ -66,6 +66,22 @@ pub(super) struct Task {
 }
 
 impl Plan {
+    pub fn uncovered(&self) -> Vec<&str> {
+        let covered: std::collections::BTreeSet<_> = self
+            .checks
+            .values()
+            .flat_map(|check| check.cases.values())
+            .collect();
+        let mut files: Vec<_> = self
+            .tasks
+            .iter()
+            .filter(|(id, _)| !covered.contains(*id))
+            .flat_map(|(_, task)| task.artifacts.values().map(String::as_str))
+            .collect();
+        files.sort_unstable();
+        files
+    }
+
     pub fn needs(&self, id: &str) -> &Names {
         match self.tasks.get(id) {
             Some(task) => &task.needs,
@@ -97,15 +113,14 @@ impl Plan {
             "final review cannot own artifacts"
         );
         ensure!(
-            review.accept.values().any(|value| match value {
-                Value::Bool(v) => *v,
-                Value::String(s) => !s.trim().is_empty(),
-                Value::Number(n) => n.as_u64().is_some_and(|n| n > 0),
-                _ => false,
-            }),
+            match review.accept.get("approved") {
+                Some(verdict) => verdict == true,
+                None => review.accept.values().any(|value| {
+                    value == true || value.as_str().is_some_and(|s| !s.trim().is_empty())
+                }),
+            },
             "final review requires a positive accept predicate"
         );
-        let mut covered = Names::new();
         for (name, check) in &self.checks {
             ensure!(
                 valid(name) && !self.tasks.contains_key(name),
@@ -126,21 +141,17 @@ impl Plan {
                     check.needs.contains(owner) && self.tasks.contains_key(owner) && owner != id,
                     "case {name}/{case} must target a direct author dependency"
                 );
-                covered.insert(owner.clone());
             }
         }
-        let mut uncovered = Vec::new();
         for (owner, task) in &self.tasks {
             if !task.artifacts.is_empty() {
                 ensure!(
                     review.needs.contains(owner),
                     "final review must depend directly on owner {owner}"
                 );
-                if !covered.contains(owner) {
-                    uncovered.extend(task.artifacts.values().cloned());
-                }
             }
         }
+        let uncovered = self.uncovered();
         ensure!(
             uncovered.is_empty(),
             "uncovered outputs: {}",

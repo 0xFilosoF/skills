@@ -88,6 +88,26 @@ test('Q1–Q2 only checker evidence can open review, and a watched suite reopens
   assert.throws(verify, /artifact changed/)
 })
 
+test('Q2 a failed recheck supersedes an old pass even if the previous suite is restored', t => {
+  const p = project(t, plan.replace('max_repairs = 2', 'max_repairs = 0'))
+  const suite = p.read('qa/refunds.mjs')
+  p.submit()
+  p.checks()
+  p.post('review', { value: { approved: true } })
+  const { snapshot } = p.status()
+  assert.ok(snapshot)
+  p.write('qa/refunds.mjs', suite.replace('=== expected', '=== expected + "extra"'))
+  assert.throws(p.checks, /flow held/)
+  const { held } = p.status()
+  assert.equal(held.faq.code, 'repair_limit')
+  assert.equal(p.report().checks.refunds.evidence.cases['customer-window'], 'fail')
+  p.write('qa/refunds.mjs', suite)
+  assert.equal(p.status().snapshot, null)
+  assert.throws(() => p.flow('check', 'tickets', '--expect', snapshot), /incomplete/)
+  assert.deepEqual(p.run().events.map(e => e.task), ['refunds', 'review'])
+  assert.notEqual(p.status().snapshot, snapshot)
+})
+
 test('Q3 group findings by owner, hold the whole group, charge once and redact private reasons', t => {
   const contract = plan.replace('max_repairs = 2', 'max_repairs = 0')
     .replace('cases = { ', 'cases = { copy = "faq", ')

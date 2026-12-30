@@ -99,8 +99,10 @@ ryvz flow run spring --jobs 2 --checker node --checker-arg qa/refunds.mjs -- nod
 `validate` uses the same graph, lock, role, source and optional evidence
 checks as `start`. It prints a JSON graph including expanded skills, input
 revisions, case-to-owner mappings and file owners. No worker starts and no
-flow state is created. Invalid plans exit 1. Version 2 refuses uncovered
-outputs. Coverage counts check assignments. It cannot measure test quality.
+flow state is created. In v1, `uncovered` lists all declared output paths
+because v1 has no independent check nodes. Version 2 refuses uncovered
+outputs. Invalid plans exit 1. Coverage counts check assignments. It
+cannot measure test quality.
 
 - Use one namespace for decisions, authors, checks and review. All tasks
   and checks must lead to the final task. There are at most 64 combined.
@@ -109,6 +111,8 @@ outputs. Coverage counts check assignments. It cannot measure test quality.
   file owner needs coverage. Keep the tests separate from deliverables.
 - Name a final task with `final`. It directly needs every check and
   file owner, produces no files and has a positive `accept` condition.
+  Use a true flag or an exact project verdict such as `decision = "GO"`.
+  If you name the flag `approved`, require `true`. A count alone is insufficient.
   Review may still return a contradiction to a direct author.
 - Use `max_repairs` for the project allowance per author. It defaults
   to two. Values from zero through ten are valid. A zero allowance

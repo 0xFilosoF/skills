@@ -529,11 +529,24 @@ fn validate_resolves_the_same_locked_graph_without_creating_state() {
     assert_eq!(result["owners"]["help/refunds.md"], "faq");
     assert_eq!(result["uncovered"], json!([]));
     assert!(!result.to_string().contains("Lyric Theatre"));
+    let legacy = include_str!("../examples/flow/faq.toml");
+    fs::write(root.join("plan.toml"), legacy).unwrap();
+    let result = call(root, &validate, Value::Null);
+    assert_eq!(
+        result["uncovered"],
+        json!(["box-office.txt", "help/refunds.md"])
+    );
     for invalid in [
         CHECKED.replace("version = 2", "version = 1"),
         CHECKED.replace("max_repairs = 2", "max_repairs = 11"),
         CHECKED.replace("final = \"review\"", ""),
         CHECKED.replace("approved = true", "approved = false"),
+        CHECKED.replace(
+            "approved = true",
+            "approved = false, checks = 2, tagged = true",
+        ),
+        CHECKED.replace("approved = true", "approved = 'false'"),
+        CHECKED.replace("approved = true", "checks = 2"),
         CHECKED.replace("accept = { approved = true }", ""),
         CHECKED.replace("watch = [\"qa/refunds.mjs\"]", "watch = []"),
         CHECKED.replace("[checks.refunds]", "[checks.faq]"),

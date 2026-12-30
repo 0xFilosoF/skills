@@ -132,7 +132,7 @@ impl State {
         Ok(json!({
             "version":self.plan.version, "final":self.plan.review, "graph":graph,
             "drivers":view.profiles.iter().map(|(key,p)| (key,p.describe())).collect::<std::collections::BTreeMap<_,_>>(),
-            "inputs":self.versions, "owners":owners, "uncovered":[], "ready":view.status.ready,
+            "inputs":self.versions, "owners":owners, "uncovered":self.plan.uncovered(), "ready":view.status.ready,
         }))
     }
 
@@ -471,7 +471,7 @@ impl State {
         if reasons.is_empty() {
             Ok(Outcome::Published { revision })
         } else {
-            self.correct(view, key, &ticket.receipt, revision, reasons)
+            self.correct(view, key, revision, reasons)
         }
     }
 
@@ -534,7 +534,7 @@ impl State {
             }
             Reply::Return(reasons) => {
                 let revision = self.tick()?;
-                self.correct(view, key, receipt, revision, reasons)
+                self.correct(view, key, revision, reasons)
             }
             Reply::Blocked(request) => self.block(key, request),
         }
